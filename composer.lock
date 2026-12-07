@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d575a705a7163d03b7cc0fa598af2f25",
+    "content-hash": "b68f132d61fb78870de4cd5d7d3e9429",
     "packages": [
         {
             "name": "bramley/phplist-plugin-captcha",
@@ -1579,12 +1579,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/TatevikGr/phplist-plugin-ckeditor5.git",
-                "reference": "a232fb2297adfbbc224fb4f4bef036b18055013b"
+                "reference": "8f720a3ea8564f7ea78fc2c8974baf4dcdfb1ad1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/TatevikGr/phplist-plugin-ckeditor5/zipball/a232fb2297adfbbc224fb4f4bef036b18055013b",
-                "reference": "a232fb2297adfbbc224fb4f4bef036b18055013b",
+                "url": "https://api.github.com/repos/TatevikGr/phplist-plugin-ckeditor5/zipball/8f720a3ea8564f7ea78fc2c8974baf4dcdfb1ad1",
+                "reference": "8f720a3ea8564f7ea78fc2c8974baf4dcdfb1ad1",
                 "shasum": ""
             },
             "default-branch": true,
@@ -1605,7 +1605,7 @@
                 "source": "https://github.com/TatevikGr/phplist-plugin-ckeditor5/tree/master",
                 "issues": "https://github.com/TatevikGr/phplist-plugin-ckeditor5/issues"
             },
-            "time": "2026-07-10T10:17:19+00:00"
+            "time": "2026-12-07T12:15:30+00:00"
         }
     ],
     "packages-dev": [
@@ -4078,7 +4078,6 @@
         "phplist/phplist-lan-texts": 20,
         "phplist/updater": 0,
         "phplist/phplist-plugin-invite": 20,
-        "phplist/phplist-plugin-saml2": 20,
         "michield/phplist-plugin-campaignslicer": 20,
         "michield/phplist-plugin-dateplaceholder": 20,
         "michield/phplist-plugin-disposablemailblock": 20,
