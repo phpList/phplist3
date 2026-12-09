@@ -64,10 +64,10 @@ jobs:
         run: |
           cd $GITHUB_WORKSPACE
           cd public_html/lists
-          wget https://github.com/phpList/base-distribution/archive/refs/heads/phplist3.zip
-          unzip phplist3.zip
-          rm phplist3.zip
-          mv base-distribution-phplist3 base
+          wget https://github.com/phpList/base-distribution/archive/refs/heads/php8.1.zip
+          unzip php8.1.zip
+          rm php8.1.zip
+          mv base-distribution-php8.1 base
           cd base
           composer update --no-dev
 
