@@ -519,10 +519,15 @@ if (isset($_POST['subscribe']) && is_email($_POST['email']) && $listsok && $allt
     // private lists the subscriber is already on are kept; they can only be changed
     // when they are shown on the preference page, and never joined newly
     $existingPrivate = array();
-    $req = Sql_Query(sprintf('select lu.listid from %s lu, %s l where lu.userid = %d and lu.listid = l.id and l.active = 0',
+    $existingOther = array();
+    $req = Sql_Query(sprintf('select lu.listid, l.active from %s lu, %s l where lu.userid = %d and lu.listid = l.id',
         $GLOBALS['tables']['listuser'], $GLOBALS['tables']['list'], $userid));
     while ($row = Sql_Fetch_Row($req)) {
-        $existingPrivate[] = (int) $row[0];
+        if ($row[1] == 0) {
+            $existingPrivate[] = (int) $row[0];
+        } else {
+            $existingOther[] = (int) $row[0];
+        }
     }
     // private lists that stay ticked are left alone, so their subscription date is kept
     $keepPrivate = array();
@@ -534,13 +539,19 @@ if (isset($_POST['subscribe']) && is_email($_POST['email']) && $listsok && $allt
         }
     }
     $privateIds = implode(',', $existingPrivate);
-    $dropPrivateIds = implode(',', array_diff($existingPrivate, $keepPrivate));
+    // when private lists are shown, every list the subscriber is on is shown too, even if it is
+    // not one of the lists of this page, so all of them can be unticked
+    $dropIds = array();
+    if (PREFERENCEPAGE_SHOW_PRIVATE_LISTS) {
+        $dropIds = array_merge(array_diff($existingPrivate, $keepPrivate), $existingOther);
+    }
+    $dropIds = implode(',', $dropIds);
 
     if ($subscribepagedata['lists']) {
         $subscribepagedata['lists'] = preg_replace("/^\,/", '', $subscribepagedata['lists']);
         $deleteLists = $subscribepagedata['lists'];
-        if ($dropPrivateIds !== '') {
-            $deleteLists .= ','.$dropPrivateIds;
+        if ($dropIds !== '') {
+            $deleteLists .= ','.$dropIds;
         }
         Sql_query(sprintf('delete from %s where userid = %d and listid in (%s)', $GLOBALS['tables']['listuser'],
             $userid, $deleteLists));

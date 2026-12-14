@@ -243,7 +243,8 @@ EOC;
     var form = document.querySelector('input[name="email"]').form;
     var email = %s;
     form.querySelector('input[name="email"]').value = email;
-    form.querySelector('input[name="emailconfirm"]').value = email;
+    var confirm = form.querySelector('input[name="emailconfirm"]');
+    if (confirm) { confirm.value = email; }
     function add(name, value) {
         var input = document.createElement('input');
         input.type = 'hidden';
@@ -316,5 +317,35 @@ JS;
     public function subscriberExists($email)
     {
         $this->iHaveSubscriber($email);
+    }
+
+    /**
+     * @var bool whether the subscribe pages were limited to a list by a scenario
+     */
+    private $limitedPages = false;
+
+    /**
+     * @Given /^the subscribe pages only offer the list "([^"]*)"$/
+     */
+    public function theSubscribePagesOnlyOfferTheList($listName)
+    {
+        $list = $this->iHaveList($listName, array('id' => 1));
+        $db = $this->featureContext->getMysqli();
+        $db->query(sprintf(
+            "REPLACE INTO phplist_subscribepage_data (id, name, data) SELECT id, 'lists', '%d' FROM phplist_subscribepage",
+            $list['id']
+        ));
+        $this->limitedPages = true;
+    }
+
+    /**
+     * @AfterScenario
+     */
+    public function restoreSubscribePages()
+    {
+        if ($this->limitedPages) {
+            $this->featureContext->getMysqli()->query("DELETE FROM phplist_subscribepage_data WHERE name = 'lists'");
+            $this->limitedPages = false;
+        }
     }
 }

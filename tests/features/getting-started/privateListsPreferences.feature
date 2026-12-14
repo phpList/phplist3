@@ -32,3 +32,11 @@ Feature: Private lists on the preferences page
     And I uncheck the "Private staff list" list
     And I save the preferences form
     Then subscriber "private-leaver@example.com" should not be on list "Private staff list"
+
+  Scenario: A subscriber can leave a public list that is not on the subscribe page
+    Given the subscribe pages only offer the list "newsletter"
+    And subscriber "public-leaver@example.com" is on list "Public extra list"
+    When I open the preferences page of "public-leaver@example.com"
+    And I uncheck the "Public extra list" list
+    And I save the preferences form
+    Then subscriber "public-leaver@example.com" should not be on list "Public extra list"
