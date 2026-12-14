@@ -851,7 +851,7 @@ function ListAvailableLists($userid = 0, $lists_to_show = '', $preselect_list_id
 
         foreach ($listspercategory as $key => $value) {
 
-            if($value['active']) {
+            if ($value['active'] || in_array((int) $value['id'], $subscribed, true)) {
                 $categories[] = $value['category'];
             }
         }
@@ -870,7 +870,7 @@ function ListAvailableLists($userid = 0, $lists_to_show = '', $preselect_list_id
             $count = 0;
             foreach ($listspercategory as $listelement)
                 if ($listelement['category'] === $key) {
-                    if ($listelement['active'] || in_array($listelement['id'], $subscribed) ) {
+                    if ($listelement['active'] || in_array((int) $listelement['id'], $subscribed, true)) {
 
                         $html .= '<li ><input type="checkbox" name="list[' . $listelement['id'] . ']" value="signup" ';
                         if (isset($list[$listelement['id']]) && $list[$listelement['id']] === 'signup') {
@@ -918,7 +918,7 @@ function ListAvailableLists($userid = 0, $lists_to_show = '', $preselect_list_id
         $html = '<ul class="list">';
         $result = Sql_query("SELECT * FROM {$GLOBALS['tables']['list']} $subselect order by listorder, name");
         while ($row = Sql_fetch_array($result)) {
-            if ($row['active'] || in_array($row['id'], $subscribed)) {
+            if ($row['active'] || in_array((int) $row['id'], $subscribed, true)) {
                 //  id required for label
                 $html .= '<li class="list"><input type="checkbox" name="list[' . $row['id'] . ']" id="list'.$row['id'].'" value="signup" ';
                 if (isset($list[$row['id']]) && $list[$row['id']] == 'signup') {

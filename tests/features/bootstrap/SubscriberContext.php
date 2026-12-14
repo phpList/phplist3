@@ -214,7 +214,11 @@ EOC;
     {
         $subscriber = $this->iHaveSubscriber($email);
         $this->preferencesEmail = $email;
-        $this->featureContext->visit('/lists/?p=preferences&uid='.$subscriber['uniqid']);
+        $url = '/lists/?p=preferences&uid='.$subscriber['uniqid'];
+        if ($this->subscribePageId !== null) {
+            $url .= '&id='.$this->subscribePageId;
+        }
+        $this->featureContext->visit($url);
     }
 
     /**
@@ -320,32 +324,55 @@ JS;
     }
 
     /**
-     * @var bool whether the subscribe pages were limited to a list by a scenario
+     * @var int|null id of the subscribe page a scenario created to configure
      */
-    private $limitedPages = false;
+    private $subscribePageId;
+
+    private function setSubscribePageData($name, $data)
+    {
+        $db = $this->featureContext->getMysqli();
+        if ($this->subscribePageId === null) {
+            $db->query("INSERT INTO phplist_subscribepage (title, active, owner) VALUES ('behat page', 1, 1)");
+            $this->subscribePageId = (int) $db->insert_id;
+        }
+        $db->query(sprintf(
+            "REPLACE INTO phplist_subscribepage_data (id, name, data) VALUES (%d, '%s', '%s')",
+            $this->subscribePageId,
+            $name,
+            $db->real_escape_string($data)
+        ));
+    }
 
     /**
-     * @Given /^the subscribe pages only offer the list "([^"]*)"$/
+     * @Given /^the subscribe page only offers the list "([^"]*)"$/
      */
-    public function theSubscribePagesOnlyOfferTheList($listName)
+    public function theSubscribePageOnlyOffersTheList($listName)
+    {
+        $list = $this->iHaveList($listName, array('id' => 1));
+        $this->setSubscribePageData('lists', (string) $list['id']);
+    }
+
+    /**
+     * @Given /^the subscribe page shows the list "([^"]*)" in the category "([^"]*)"$/
+     */
+    public function theSubscribePageShowsTheListInTheCategory($listName, $category)
     {
         $list = $this->iHaveList($listName, array('id' => 1));
         $db = $this->featureContext->getMysqli();
-        $db->query(sprintf(
-            "REPLACE INTO phplist_subscribepage_data (id, name, data) SELECT id, 'lists', '%d' FROM phplist_subscribepage",
-            $list['id']
-        ));
-        $this->limitedPages = true;
+        $db->query(sprintf("UPDATE phplist_list SET category = '%s' WHERE id = %d", $db->real_escape_string($category), $list['id']));
+        $this->setSubscribePageData('showcategories', 'yes');
     }
 
     /**
      * @AfterScenario
      */
-    public function restoreSubscribePages()
+    public function removeSubscribePage()
     {
-        if ($this->limitedPages) {
-            $this->featureContext->getMysqli()->query("DELETE FROM phplist_subscribepage_data WHERE name = 'lists'");
-            $this->limitedPages = false;
+        if ($this->subscribePageId !== null) {
+            $db = $this->featureContext->getMysqli();
+            $db->query(sprintf('DELETE FROM phplist_subscribepage_data WHERE id = %d', $this->subscribePageId));
+            $db->query(sprintf('DELETE FROM phplist_subscribepage WHERE id = %d', $this->subscribePageId));
+            $this->subscribePageId = null;
         }
     }
 }
