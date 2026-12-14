@@ -53,6 +53,10 @@ class FeatureContext extends MinkContext
             $read = function ($name) use ($config) {
                 preg_match('/^\$'.$name.'\s*=\s*[\'"]([^\'"]*)[\'"]/m', $config, $m);
 
+                if (!isset($m[1])) {
+                    throw new \RuntimeException('Missing $'.$name.' in config.php');
+                }
+
                 return $m[1];
             };
             $this->db = new mysqli(

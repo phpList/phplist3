@@ -41,8 +41,8 @@ class PrivateListsTest extends PHPUnit\Framework\TestCase
         return [
             'public list'                       => [false, '1', [], true],
             'private, not subscribed'           => [true, '5', [], false],
-            'private, subscribed'               => [true, '5', ['5'], true],
-            'private, other private subscribed' => [true, '5', ['6'], false],
+            'private, subscribed'               => [true, '5', [5], true],
+            'private, other private subscribed' => [true, '5', [6], false],
         ];
     }
 }

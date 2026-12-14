@@ -31,11 +31,11 @@ function canSaveListSubscription($isPrivate, $showPrivateLists, $listid, array $
  *
  * @param bool       $isPrivate
  * @param string|int $listid
- * @param array      $subscribedLists lists the subscriber is on (only filled when private lists are shown)
+ * @param int[]      $subscribedLists lists the subscriber is on (only filled when private lists are shown)
  *
  * @return bool
  */
 function canShowList($isPrivate, $listid, array $subscribedLists)
 {
-    return !$isPrivate || in_array($listid, $subscribedLists);
+    return !$isPrivate || in_array((int) $listid, $subscribedLists, true);
 }

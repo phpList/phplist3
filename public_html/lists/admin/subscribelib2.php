@@ -524,20 +524,36 @@ if (isset($_POST['subscribe']) && is_email($_POST['email']) && $listsok && $allt
     while ($row = Sql_Fetch_Row($req)) {
         $existingPrivate[] = (int) $row[0];
     }
+    // private lists that stay ticked are left alone, so their subscription date is kept
+    $keepPrivate = array();
+    if (PREFERENCEPAGE_SHOW_PRIVATE_LISTS && is_array($_POST['list'])) {
+        foreach ($_POST['list'] as $key => $val) {
+            if ($val == 'signup' && in_array((int) $key, $existingPrivate, true)) {
+                $keepPrivate[] = (int) $key;
+            }
+        }
+    }
     $privateIds = implode(',', $existingPrivate);
+    $dropPrivateIds = implode(',', array_diff($existingPrivate, $keepPrivate));
 
     if ($subscribepagedata['lists']) {
         $subscribepagedata['lists'] = preg_replace("/^\,/", '', $subscribepagedata['lists']);
         $deleteLists = $subscribepagedata['lists'];
-        if (PREFERENCEPAGE_SHOW_PRIVATE_LISTS && $privateIds !== '') {
-            $deleteLists .= ','.$privateIds;
+        if ($dropPrivateIds !== '') {
+            $deleteLists .= ','.$dropPrivateIds;
         }
         Sql_query(sprintf('delete from %s where userid = %d and listid in (%s)', $GLOBALS['tables']['listuser'],
             $userid, $deleteLists));
         $liststat = explode(',', $subscribepagedata['lists']);
-    } elseif (!PREFERENCEPAGE_SHOW_PRIVATE_LISTS && $privateIds !== '') {
-        Sql_query(sprintf('delete from %s where userid = %d and listid not in (%s)', $GLOBALS['tables']['listuser'],
-            $userid, $privateIds));
+    } elseif ($privateIds !== '') {
+        // keep every private list unless it is shown and was unticked
+        $keepIds = PREFERENCEPAGE_SHOW_PRIVATE_LISTS ? implode(',', $keepPrivate) : $privateIds;
+        if ($keepIds !== '') {
+            Sql_query(sprintf('delete from %s where userid = %d and listid not in (%s)', $GLOBALS['tables']['listuser'],
+                $userid, $keepIds));
+        } else {
+            Sql_query(sprintf('delete from %s where userid = %d', $GLOBALS['tables']['listuser'], $userid));
+        }
     } else {
         Sql_query(sprintf('delete from %s where userid = %d', $GLOBALS['tables']['listuser'], $userid));
     }
@@ -549,7 +565,9 @@ if (isset($_POST['subscribe']) && is_email($_POST['email']) && $listsok && $allt
                 continue;
             }
             $key = (int) $key;
-            if (canSaveListSubscription(isPrivateList($key), PREFERENCEPAGE_SHOW_PRIVATE_LISTS, $key, $existingPrivate)) {
+            // private lists that are kept were not deleted, so there is nothing to re-add
+            if (!in_array($key, $keepPrivate, true)
+                && canSaveListSubscription(isPrivateList($key), PREFERENCEPAGE_SHOW_PRIVATE_LISTS, $key, $existingPrivate)) {
                 $result = Sql_query(sprintf('replace into %s (userid,listid,entered) values(%d,%d,now())',$GLOBALS['tables']['listuser'],$userid,$key));
             }
         }
@@ -782,14 +800,14 @@ function ListAvailableLists($userid = 0, $lists_to_show = '', $preselect_list_id
         //# merge with the subscribed lists, regardless of public state
         $req = Sql_Query(sprintf('select listid from %s where userid = %d', $tables['listuser'], $userid));
         while ($row = Sql_Fetch_Row($req)) {
-            $subscribed[] = $row[0];
+            $subscribed[] = (int) $row[0];
         }
         $showlists = array_unique(array_merge($showlists, $subscribed));
     }
 
 
     foreach ($showlists as $listid) {
-        if (preg_match("/^\d+$/", $listid) && canShowList(isPrivateList($listid), $listid, $subscribed)) {
+        if (preg_match("/^\d+$/", $listid) && canShowList(isPrivateList($listid), (int) $listid, $subscribed)) {
             array_push($listset, $listid);
         }
     }
