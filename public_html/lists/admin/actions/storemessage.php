@@ -11,6 +11,35 @@ if (!$id) {
     return;
 }
 
+if (!$GLOBALS['commandline']) {
+    // Direct invocation through the action dispatchers (?action=storemessage or page=pageaction)
+    // must carry a valid CSRF token. The regular campaign form includes this file from
+    // send_core.php, which has already loaded the campaign with the owner filter.
+    if (!empty($_GET['action']) && $_GET['action'] === 'storemessage') {
+        verifyCsrfGetToken();
+    }
+
+    // Only allow writing to campaigns the admin may edit: superusers, or the owner of the campaign.
+    $storeAccess = accessLevel('send');
+    $storeOwnership = '';
+    if ($storeAccess == 'owner') {
+        $storeOwnership = sprintf(' and owner = %d', $_SESSION['logindetails']['id']);
+    } elseif ($storeAccess != 'all') {
+        $storeOwnership = ' and id = 0';
+    }
+    $storeCheck = Sql_Fetch_Row_Query(sprintf(
+        'select count(*) from %s where id = %d %s',
+        $GLOBALS['tables']['message'],
+        $id,
+        $storeOwnership
+    ));
+    if (empty($storeCheck[0])) {
+        $status = s('Access Denied');
+
+        return;
+    }
+}
+
 if (isset($_POST['sendmethod']) && $_POST['sendmethod'] == 'inputhere') {
     $_POST['sendurl'] = '';
 }
