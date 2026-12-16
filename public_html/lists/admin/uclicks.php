@@ -94,9 +94,15 @@ echo PageLinkButton('userclicks&fwdid='.$id, s('View subscribers'));
 if ($download) {
     header('Content-disposition:  attachment; filename="phpList URL click statistics for '.$urldata['url'].'.csv"');
 }
+$ownerJoin = '';
+if ($access == 'owner') {
+    // only show campaigns owned by this admin
+    $ownerJoin = sprintf(' and messageid in (select id from %s where owner = %d)',
+        $GLOBALS['tables']['message'], $_SESSION['logindetails']['id']);
+}
 $req = Sql_Query(sprintf('select messageid,firstclick,latestclick,total,clicked
-    from %s where forwardid = %d and firstclick is not null order by firstclick desc',
-    $GLOBALS['tables']['linktrack_ml'], $id));
+    from %s where forwardid = %d and firstclick is not null %s order by firstclick desc',
+    $GLOBALS['tables']['linktrack_ml'], $id, $ownerJoin));
 $summary = array();
 $summary['totalsent'] = 0;
 $summary['totalclicks'] = 0;
