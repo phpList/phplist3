@@ -173,4 +173,206 @@ EOC;
         $value = $input->getAttribute('name');
         $this->featureContext->checkOption($value);
     }
+
+    /**
+     * @var string email of the subscriber whose preferences page is open
+     */
+    private $preferencesEmail;
+
+    /**
+     * @var int|null list to untick when the form is saved
+     */
+    private $uncheckListId;
+
+    /**
+     * @Given /^I have private list "([^"]*)"$/
+     */
+    public function iHavePrivateList($name)
+    {
+        $list = $this->iHaveList($name, array('id' => 1));
+        $this->featureContext->getMysqli()->query(sprintf('UPDATE phplist_list SET active = 0 WHERE id = %d', $list['id']));
+    }
+
+    /**
+     * @Given /^subscriber "([^"]*)" is on list "([^"]*)"$/
+     */
+    public function subscriberIsOnList($email, $listName)
+    {
+        $subscriber = $this->iHaveSubscriber($email);
+        $list = $this->iHaveList($listName, array('id' => 1));
+        $this->featureContext->getMysqli()->query(sprintf(
+            'REPLACE INTO phplist_listuser (userid, listid, entered, modified) VALUES (%d, %d, now(), now())',
+            $subscriber['id'],
+            $list['id']
+        ));
+    }
+
+    /**
+     * @When /^I open the preferences page of "([^"]*)"$/
+     */
+    public function iOpenThePreferencesPageOf($email)
+    {
+        $subscriber = $this->iHaveSubscriber($email);
+        $this->preferencesEmail = $email;
+        $url = '/lists/?p=preferences&uid='.$subscriber['uniqid'];
+        if ($this->subscribePageId !== null) {
+            $url .= '&id='.$this->subscribePageId;
+        }
+        $this->featureContext->visit($url);
+    }
+
+    /**
+     * Posts a signup for a list that is not offered on the form, like a crafted request would.
+     *
+     * @When /^I try to subscribe to "([^"]*)" by tampering with the preferences form$/
+     */
+    public function iTamperWithPreferencesForm($listName)
+    {
+        $list = $this->iHaveList($listName, array('id' => 1));
+        $this->submitPreferencesForm((int) $list['id']);
+    }
+
+    /**
+     * @When /^I save the preferences form$/
+     */
+    public function iSaveThePreferencesForm()
+    {
+        $this->submitPreferencesForm(null);
+    }
+
+    private function submitPreferencesForm($extraListId)
+    {
+        $script = <<<JS
+(function () {
+    var form = document.querySelector('input[name="email"]').form;
+    var email = %s;
+    form.querySelector('input[name="email"]').value = email;
+    var confirm = form.querySelector('input[name="emailconfirm"]');
+    if (confirm) { confirm.value = email; }
+    function add(name, value) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+    }
+    add('update', '1');
+    var extra = %s;
+    var uncheck = %s;
+    if (uncheck) { form.querySelector('input[name="list[' + uncheck + ']"]').checked = false; }
+    if (extra) { add('list[' + extra + ']', 'signup'); }
+    form.submit();
+})();
+JS;
+        $this->featureContext->getSession()->executeScript(sprintf(
+            $script,
+            json_encode($this->preferencesEmail),
+            $extraListId ? (int) $extraListId : 'null',
+            $this->uncheckListId ? (int) $this->uncheckListId : 'null'
+        ));
+        $this->featureContext->iWaitForSeconds(2);
+    }
+
+    /**
+     * @Then /^subscriber "([^"]*)" should be on list "([^"]*)"$/
+     */
+    public function subscriberShouldBeOnList($email, $listName)
+    {
+        if (!$this->isOnList($email, $listName)) {
+            throw new \Exception(sprintf('%s is not on list %s', $email, $listName));
+        }
+    }
+
+    /**
+     * @Then /^subscriber "([^"]*)" should not be on list "([^"]*)"$/
+     */
+    public function subscriberShouldNotBeOnList($email, $listName)
+    {
+        if ($this->isOnList($email, $listName)) {
+            throw new \Exception(sprintf('%s is on list %s', $email, $listName));
+        }
+    }
+
+    private function isOnList($email, $listName)
+    {
+        $subscriber = $this->iHaveSubscriber($email);
+        $list = $this->iHaveList($listName, array('id' => 1));
+        $row = $this->featureContext->getMysqli()->query(sprintf(
+            'SELECT 1 FROM phplist_listuser WHERE userid = %d AND listid = %d',
+            $subscriber['id'],
+            $list['id']
+        ))->fetch_assoc();
+
+        return (bool) $row;
+    }
+
+    /**
+     * @When /^I uncheck the "([^"]*)" list$/
+     */
+    public function iUncheckTheList($listName)
+    {
+        $list = $this->iHaveList($listName, array('id' => 1));
+        $this->uncheckListId = (int) $list['id'];
+    }
+
+    /**
+     * @Given /^subscriber "([^"]*)" exists$/
+     */
+    public function subscriberExists($email)
+    {
+        $this->iHaveSubscriber($email);
+    }
+
+    /**
+     * @var int|null id of the subscribe page a scenario created to configure
+     */
+    private $subscribePageId;
+
+    private function setSubscribePageData($name, $data)
+    {
+        $db = $this->featureContext->getMysqli();
+        if ($this->subscribePageId === null) {
+            $db->query("INSERT INTO phplist_subscribepage (title, active, owner) VALUES ('behat page', 1, 1)");
+            $this->subscribePageId = (int) $db->insert_id;
+        }
+        $db->query(sprintf(
+            "REPLACE INTO phplist_subscribepage_data (id, name, data) VALUES (%d, '%s', '%s')",
+            $this->subscribePageId,
+            $name,
+            $db->real_escape_string($data)
+        ));
+    }
+
+    /**
+     * @Given /^the subscribe page only offers the list "([^"]*)"$/
+     */
+    public function theSubscribePageOnlyOffersTheList($listName)
+    {
+        $list = $this->iHaveList($listName, array('id' => 1));
+        $this->setSubscribePageData('lists', (string) $list['id']);
+    }
+
+    /**
+     * @Given /^the subscribe page shows the list "([^"]*)" in the category "([^"]*)"$/
+     */
+    public function theSubscribePageShowsTheListInTheCategory($listName, $category)
+    {
+        $list = $this->iHaveList($listName, array('id' => 1));
+        $db = $this->featureContext->getMysqli();
+        $db->query(sprintf("UPDATE phplist_list SET category = '%s' WHERE id = %d", $db->real_escape_string($category), $list['id']));
+        $this->setSubscribePageData('showcategories', 'yes');
+    }
+
+    /**
+     * @AfterScenario
+     */
+    public function removeSubscribePage()
+    {
+        if ($this->subscribePageId !== null) {
+            $db = $this->featureContext->getMysqli();
+            $db->query(sprintf('DELETE FROM phplist_subscribepage_data WHERE id = %d', $this->subscribePageId));
+            $db->query(sprintf('DELETE FROM phplist_subscribepage WHERE id = %d', $this->subscribePageId));
+            $this->subscribePageId = null;
+        }
+    }
 }
