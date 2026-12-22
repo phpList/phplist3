@@ -1,6 +1,10 @@
 <?php
 require_once dirname(__FILE__).'/accesscheck.php';
-verifyCsrfGetToken();
+
+// Read-only request for the sandboxed HTML preview iframe (see below). It is requested without
+// the CSRF token, so that the token never ends up in a URL the previewed content could leak.
+$htmlPreview = !empty($_GET['htmlpreview']) && $_SERVER['REQUEST_METHOD'] === 'GET';
+verifyCsrfGetToken(!$htmlPreview);
 
 $id = sprintf('%d', $_GET['id']);
 if (!$id) {
@@ -26,7 +30,7 @@ switch ($access) {
         break;
 }
 
-if (!empty($_POST['resend']) && is_array($_POST['list'])) {
+if (!$htmlPreview && !empty($_POST['resend']) && is_array($_POST['list'])) {
     if (!empty($_POST['list']['all'])) {
         $res = Sql_query(sprintf('select id from %s %s', $tables['list'], $subselect));
         while ($list = Sql_fetch_array($res)) {
@@ -80,6 +84,23 @@ if (empty($result['id'])) {
 // Fetch message details
 $msgdata = loadMessageData($id);
 
+if ($htmlPreview) {
+    // The campaign body is admin-supplied HTML. Serve it as its own document in a sandbox so any
+    // script or event handler in it runs (if at all) in an opaque origin, not in the admin session.
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    if (!headers_sent()) {
+        header('Content-Type: text/html; charset=UTF-8');
+        header("Content-Security-Policy: sandbox; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+        header('X-Frame-Options: SAMEORIGIN');
+        header('X-Content-Type-Options: nosniff');
+        header('Referrer-Policy: no-referrer');
+    }
+    echo disableJavascript(stripslashes($msgdata['message']));
+    exit;
+}
+
 // Set heading to campaign title (not necessarily the subject)
 $campaignTitle = $msgdata['campaigntitle'];
 
@@ -109,9 +130,13 @@ $format = '<tr><td valign="top" class="dataname">%s</td><td valign="top">%s</td>
 $content .= sprintf($format, s('Subject'), htmlentities($msgdata['subject']));
 $content .= sprintf($format, s('entered'), formatDateTime( stripslashes($msgdata['entered'] )));
 $content .= sprintf($format, s('fromfield'), htmlentities(stripslashes($msgdata['fromfield'])));
-$content .= sprintf($format, s('HTML content'), disableJavascript(stripslashes($msgdata['message'])));
+// render the HTML body only inside a sandboxed iframe; never inline in the admin page
+$content .= sprintf($format, s('HTML content'),
+    sprintf('<iframe id="campaignpreview" sandbox="" referrerpolicy="no-referrer" src="./?page=message&amp;id=%d&amp;htmlpreview=1&amp;omitall=yes" title="%s" style="width:100%%;height:450px;border:1px solid #ccc;resize:vertical;"></iframe>',
+        $id, htmlspecialchars(s('HTML content'), ENT_QUOTES, 'UTF-8')));
 $content .= sprintf($format, s('Text content'), htmlentities(stripslashes($msgdata['textmessage'])));
-$content .= sprintf($format, s('footer'), stripslashes($msgdata['footer']));
+// footer is admin-supplied and may contain HTML (used as-is in outgoing mail); show it as source, never render it here
+$content .= sprintf($format, s('footer'), nl2br(htmlspecialchars(stripslashes($msgdata['footer']), ENT_QUOTES, 'UTF-8')));
 
 $finishSending = mktime($msgdata['finishsending']['hour'], $msgdata['finishsending']['minute'], 0,
     $msgdata['finishsending']['month'], $msgdata['finishsending']['day'], $msgdata['finishsending']['year']);

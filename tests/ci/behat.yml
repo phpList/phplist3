@@ -14,6 +14,7 @@ default:
             mail_dir: build/mails
         - SubscriberContext
         - UserContext
+        - SecurityContext
         - FailAid\Context\FailureContext
   extensions:
     Behat\MinkExtension:
