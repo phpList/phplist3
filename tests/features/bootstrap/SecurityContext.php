@@ -26,6 +26,11 @@ class SecurityContext implements Context
     private $response;
 
     /**
+     * @var array names of the marker plugins created by a scenario, removed after it
+     */
+    private $markerPlugins = array();
+
+    /**
      * @var array|null database link and table prefix; static because the config file
      *                 (which defines constants) can only be included once per process
      */
@@ -558,6 +563,72 @@ JS;
         )));
 
         return $row ? $row[0] : null;
+    }
+
+    /**
+     * A plugin as the plugins page lists it for deletion: only the info file and the plugin
+     * directory, no plugin code, so that the plugin loader never runs anything from it.
+     *
+     * @Given a plugin :name installed from the interface exists
+     */
+    public function aPluginInstalledFromTheInterfaceExists($name)
+    {
+        $dir = $this->pluginDir().'/'.$name;
+        if (!is_dir($dir)) {
+            mkdir($dir);
+        }
+        file_put_contents($dir.'.info.txt', serialize(array('installUrl' => 'behat')));
+        $this->markerPlugins[$name] = true;
+    }
+
+    /**
+     * @Then the plugin :name should still be installed
+     */
+    public function thePluginShouldStillBeInstalled($name)
+    {
+        if (!is_file($this->pluginDir().'/'.$name.'.info.txt')) {
+            throw new ExpectationException(sprintf('The plugin "%s" was deleted', $name), $this->session());
+        }
+    }
+
+    /**
+     * @Then the plugin :name should have been deleted
+     */
+    public function thePluginShouldHaveBeenDeleted($name)
+    {
+        if (is_file($this->pluginDir().'/'.$name.'.info.txt')) {
+            throw new ExpectationException(sprintf('The plugin "%s" was not deleted', $name), $this->session());
+        }
+    }
+
+    /**
+     * @When I request the admin url :query without a csrf token
+     */
+    public function iRequestTheAdminUrlWithoutToken($query)
+    {
+        $this->fetch('/lists/admin/'.$this->replaceIds($query));
+    }
+
+    /**
+     * @AfterScenario
+     */
+    public function removeMarkerPlugins()
+    {
+        foreach (array_keys($this->markerPlugins) as $name) {
+            $dir = $this->pluginDir().'/'.$name;
+            if (is_file($dir.'.info.txt')) {
+                unlink($dir.'.info.txt');
+            }
+            if (is_dir($dir)) {
+                rmdir($dir);
+            }
+        }
+        $this->markerPlugins = array();
+    }
+
+    private function pluginDir()
+    {
+        return dirname(__DIR__, 3).'/public_html/lists/admin/plugins';
     }
 
     /**
