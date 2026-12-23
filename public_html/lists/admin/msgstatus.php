@@ -4,7 +4,7 @@ require_once dirname(__FILE__).'/accesscheck.php';
 
 @ob_end_clean();
 $id = sprintf('%d', $_GET['id']);
-if (!$id) {
+if (!$id || !canAccessCampaign($id)) {
     return '';
 }
 $message = Sql_Fetch_Assoc_Query(sprintf('select * from %s where id = %d', $GLOBALS['tables']['message'], $id));

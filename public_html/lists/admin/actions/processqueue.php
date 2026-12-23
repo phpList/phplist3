@@ -19,6 +19,11 @@ if ($inRemoteCall) {
         exit;
     }
 } else {
+    if (!isSuperUser()) {
+        $status = s('Sorry, this page can only be used by super admins');
+
+        return;
+    }
     // we're in a normal session, so the csrf token should work
     verifyCsrfGetToken();
 }

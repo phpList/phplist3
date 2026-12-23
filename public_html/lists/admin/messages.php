@@ -220,9 +220,9 @@ if (isset($_GET['duplicate'])) {
         select "%s", subject, fromfield, tofield, replyto, message, textmessage, footer, now(),
         now(), now(), repeatinterval, requeueinterval, "draft",  htmlformatted,
         sendformat, template, rsstemplate, "%d" from %s
-        where id = %d',
+        where id = %d %s',
         $GLOBALS['tables']['message'], (string) Uuid::generate(4), $_SESSION['logindetails']['id'],$GLOBALS['tables']['message'],
-        $idToDuplicate));
+        $idToDuplicate, $ownerselect_and));
     if ($newId = Sql_Insert_Id()) {  // if we don't have a newId then the copy failed
         Sql_Query(sprintf('insert into %s (id,name,data) '.
             'select %d,name,data from %s where name in ("sendmethod","sendurl","campaigntitle","excludelist","subject") and id = %d',
@@ -240,11 +240,11 @@ if (isset($_GET['resend'])) {
     $resend = sprintf('%d', $_GET['resend']);
     // requeue the message in $resend
     $action_result .= $GLOBALS['I18N']->get('Requeuing')." $resend ..";
-    $result = Sql_Query(sprintf('update %s set status = "submitted", sendstart = null where id = %d',
-        $tables['message'], $resend));
+    $result = Sql_Query(sprintf('update %s set status = "submitted", sendstart = null where id = %d %s',
+        $tables['message'], $resend, $ownerselect_and));
     $suc6 = Sql_Affected_Rows();
     // only send it again to users, if we are testing, otherwise only to new users
-    if (TEST) {
+    if (TEST && canAccessCampaign($resend)) {
         $result = Sql_query(sprintf('delete from %s where messageid = %d', $tables['usermessage'], $resend));
     }
     if ($suc6) {
@@ -320,7 +320,7 @@ if (isset($_GET['action'])) {
         case 'markallsent':
             $action_result .= $GLOBALS['I18N']->get('Marking all as sent ').'  ..';
             $result = Sql_query(sprintf('update %s set status = "sent", sent = now(), repeatinterval = 0,requeueinterval = 0 where (status = "suspended") %s',
-                $tables['message'], $markSent, $ownerselect_and));
+                $tables['message'], $ownerselect_and));
             $suc6 = Sql_Affected_Rows();
             if ($suc6) {
                 $action_result .= "... $suc6 ".$GLOBALS['I18N']->get('Done');

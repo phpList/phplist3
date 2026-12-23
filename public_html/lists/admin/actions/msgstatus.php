@@ -4,6 +4,11 @@ $id = sprintf('%d', $_GET['id']);
 if (!$id) {
     return '';
 }
+if (!canAccessCampaign($id)) {
+    $status = s('Access Denied');
+
+    return;
+}
 $message = Sql_Fetch_Assoc_Query(sprintf('select *,unix_timestamp(embargo) - unix_timestamp(now()) as secstowait from %s where id = %d',
     $GLOBALS['tables']['message'], $id));
 $messagedata = loadMessageData($id);

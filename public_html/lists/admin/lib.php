@@ -111,11 +111,15 @@ function setMessageData($msgid, $name, $value)
     }
 
     if ($name == 'targetlist' && is_array($value)) {
+        $ownedLists = ownedListIds();
         Sql_query(sprintf('delete from %s where messageid = %d', $GLOBALS['tables']['listmessage'], $msgid));
         if (!empty($value['all']) || !empty($value['allactive'])) {
-            $res = Sql_query('select * from '.$GLOBALS['tables']['list'].' '.$GLOBALS['subselect']);
+            $res = Sql_query('select * from '.$GLOBALS['tables']['list']);
             while ($row = Sql_Fetch_Array($res)) {
                 $listid = $row['id'];
+                if ($ownedLists !== null && !isset($ownedLists[$listid])) {
+                    continue;
+                }
                 if ($row['active'] || !empty($value['all'])) {
                     $result = Sql_query('insert ignore into '.$GLOBALS['tables']['listmessage']."  (messageid,listid,entered) values($msgid,$listid,now())");
                 }
@@ -123,6 +127,10 @@ function setMessageData($msgid, $name, $value)
             //# once we used "all" to set all, unset it, to avoid confusion trying to unselect lists
             unset($value['all']);
         } else {
+            if ($ownedLists !== null) {
+                // only keep the lists of this admin
+                $value = array_intersect_key($value, $ownedLists + array('unselect' => 1));
+            }
             foreach ($value as $listid => $val) {
                 if ($listid != 'unselect') { //# see #16940 - ignore a list called "unselect" which is there to allow unselecting all
                     $query = sprintf(' insert into '.$GLOBALS['tables']['listmessage'].' (messageid,listid,entered) values(%d, %d, now())',
@@ -133,10 +141,11 @@ function setMessageData($msgid, $name, $value)
         }
     }
     if ($name == 'excludelist' && is_array($value)) {
-        ## make sure all entries are numerical. @@TO(DO We could also check that they are actually valid list IDs
+        ## make sure all entries are numerical, and lists that this admin can use
+        $ownedLists = ownedListIds();
         $newLists = array();
         foreach ($value as $v) {
-            if (is_numeric($v)) {
+            if (is_numeric($v) && ($ownedLists === null || isset($ownedLists[$v]))) {
                 $newLists[$v] = $v;
             }
         }

@@ -15,7 +15,7 @@ if (!$GLOBALS['commandline']) {
     // Direct invocation through the action dispatchers (?action=storemessage or page=pageaction)
     // must carry a valid CSRF token. The regular campaign form includes this file from
     // send_core.php, which has already loaded the campaign with the owner filter.
-    if (!empty($_GET['action']) && $_GET['action'] === 'storemessage') {
+    if ((isset($_GET['page']) && $_GET['page'] === 'pageaction') || (!empty($_GET['action']) && basename($_GET['action']) === 'storemessage')) {
         verifyCsrfGetToken();
     }
 

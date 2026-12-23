@@ -74,7 +74,12 @@ if (!$id) {
             $addlists = explode(',', $_GET['list']);
         }
         $addlists = cleanArray($addlists);
+        $ownedLists = ownedListIds();
         foreach ($addlists as $listid) {
+            $listid = (int) $listid;
+            if ($ownedLists !== null && !isset($ownedLists[$listid])) {
+                continue;
+            }
             $query = sprintf('replace into %s (messageid,listid,entered) values(%d,%d,now())',
                 $GLOBALS['tables']['listmessage'], $id, $listid);
             Sql_Query($query);

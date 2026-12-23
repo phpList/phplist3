@@ -30,7 +30,7 @@ switch ($access) {
         break;
 }
 
-if (!$htmlPreview && !empty($_POST['resend']) && is_array($_POST['list'])) {
+if (!$htmlPreview && !empty($_POST['resend']) && is_array($_POST['list']) && canAccessCampaign($id)) {
     if (!empty($_POST['list']['all'])) {
         $res = Sql_query(sprintf('select id from %s %s', $tables['list'], $subselect));
         while ($list = Sql_fetch_array($res)) {
@@ -45,7 +45,7 @@ if (!$htmlPreview && !empty($_POST['resend']) && is_array($_POST['list'])) {
         }
     } else {
         foreach ($_POST['list'] as $key => $val) {
-            if ($val == $key) {
+            if ($val == $key && canAccessList($key)) {
                 $result = Sql_query(sprintf('insert into %s (messageid,listid,entered) values(%d,%d,now())',
                     $tables['listmessage'], $id, $key));
             }

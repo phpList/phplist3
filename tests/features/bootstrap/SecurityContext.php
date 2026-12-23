@@ -407,6 +407,337 @@ JS;
     }
 
     /**
+     * Created directly in the database, with either "all" privileges or "no" privileges.
+     *
+     * @Given a restricted admin :login with password :password and :privileges privileges exists
+     */
+    public function aRestrictedAdminWithPrivilegesExists($login, $password, $privileges)
+    {
+        $prefix = $this->db()['prefix'];
+        $this->execute(sprintf("delete from %sadmin where loginname = '%s'", $prefix, $this->escape($login)));
+        $this->execute(sprintf(
+            "insert into %sadmin (loginname, namelc, email, created, password, passwordchanged, superuser, disabled, privileges)
+            values('%s', '%s', '%s', now(), '%s', now(), 0, 0, '%s')",
+            $prefix,
+            $this->escape($login),
+            $this->escape(strtolower($login)),
+            $this->escape($login.'@example.com'),
+            hash('sha256', $password),
+            $this->escape(serialize(array_fill_keys(
+                array('subscribers', 'campaigns', 'statistics', 'settings'),
+                $privileges === 'all'
+            )))
+        ));
+    }
+
+    /**
+     * @Given a list :list owned by :login with subscriber :email exists
+     */
+    public function aListWithSubscriberExists($list, $login, $email)
+    {
+        $prefix = $this->db()['prefix'];
+        $link = $this->db()['link'];
+        $this->execute(sprintf("delete from %slist where name = '%s'", $prefix, $this->escape($list)));
+        $this->execute(sprintf("delete from %suser_user where email = '%s'", $prefix, $this->escape($email)));
+        $this->execute(sprintf(
+            "insert into %slist (name, description, entered, active, owner)
+            select '%s', '', now(), 1, id from %sadmin where loginname = '%s'",
+            $prefix,
+            $this->escape($list),
+            $prefix,
+            $this->escape($login)
+        ));
+        $listId = mysqli_insert_id($link);
+        $this->execute(sprintf(
+            "insert into %suser_user (email, confirmed, entered, uniqid, uuid) values('%s', 1, now(), '%s', '%s')",
+            $prefix,
+            $this->escape($email),
+            md5($email),
+            md5($email)
+        ));
+        $this->execute(sprintf(
+            'insert into %slistuser (userid, listid, entered) values(%d, %d, now())',
+            $prefix,
+            mysqli_insert_id($link),
+            $listId
+        ));
+    }
+
+    /**
+     * {subscriber:email} and {list:name} are replaced with the id of that subscriber or list.
+     *
+     * @When I request the admin url :query with a csrf token
+     */
+    public function iRequestTheAdminUrl($query)
+    {
+        $this->fetch('/lists/admin/'.$this->replaceIds($query).'&tk='.$this->csrfToken());
+    }
+
+    /**
+     * @When I post :body to the storemessage url of that campaign
+     */
+    public function iPostToTheStoreMessageUrl($body)
+    {
+        $this->fetch(
+            sprintf('/lists/admin/?page=pageaction&action=storemessage&id=%d&tk=%s', $this->campaignId, $this->csrfToken()),
+            'POST',
+            $this->replaceIds($body)
+        );
+    }
+
+    /**
+     * @Then subscriber :email should not be blacklisted
+     */
+    public function subscriberShouldNotBeBlacklisted($email)
+    {
+        $this->assertCount(1, sprintf(
+            "select count(*) from %suser_user where blacklisted = 0 and email = '%s'",
+            $this->db()['prefix'],
+            $this->escape($email)
+        ));
+    }
+
+    /**
+     * @Given the config item :item is :value
+     */
+    public function theConfigItemIs($item, $value)
+    {
+        $prefix = $this->db()['prefix'];
+        $this->execute(sprintf("delete from %sconfig where item = '%s'", $prefix, $this->escape($item)));
+        $this->execute(sprintf(
+            "insert into %sconfig (item, value, editable) values('%s', '%s', 1)",
+            $prefix,
+            $this->escape($item),
+            $this->escape($value)
+        ));
+    }
+
+    /**
+     * The plugins action stores md5('plugin-<name>-initialised') when it disables or enables a plugin.
+     *
+     * @Given the plugin settings of :name have not been written
+     */
+    public function thePluginSettingsHaveNotBeenWritten($name)
+    {
+        $this->execute(sprintf("delete from %sconfig where item = '%s'", $this->db()['prefix'], md5('plugin-'.$name.'-initialised')));
+    }
+
+    /**
+     * @Then the plugin settings of :name should not have been written
+     */
+    public function thePluginSettingsShouldNotHaveBeenWritten($name)
+    {
+        $this->assertPluginSettingsWritten($name, false);
+    }
+
+    /**
+     * @Then the plugin settings of :name should have been written
+     */
+    public function thePluginSettingsShouldHaveBeenWritten($name)
+    {
+        $this->assertPluginSettingsWritten($name, true);
+    }
+
+    private function assertPluginSettingsWritten($name, $expected)
+    {
+        $value = $this->configValue(md5('plugin-'.$name.'-initialised'));
+        if (($value !== null) !== $expected) {
+            throw new ExpectationException(
+                sprintf('The plugin settings of "%s" were %swritten', $name, $value === null ? 'not ' : ''),
+                $this->session()
+            );
+        }
+    }
+
+    private function configValue($item)
+    {
+        $row = mysqli_fetch_row($this->execute(sprintf(
+            "select value from %sconfig where item = '%s'",
+            $this->db()['prefix'],
+            $this->escape($item)
+        )));
+
+        return $row ? $row[0] : null;
+    }
+
+    /**
+     * @Then subscriber :email should be blacklisted
+     */
+    public function subscriberShouldBeBlacklisted($email)
+    {
+        $this->assertCount(1, sprintf(
+            "select count(*) from %suser_user where blacklisted = 1 and email = '%s'",
+            $this->db()['prefix'],
+            $this->escape($email)
+        ));
+    }
+
+    /**
+     * @Then list :list should be targeted by :count campaigns
+     */
+    public function listShouldBeTargeted($list, $count)
+    {
+        $this->assertCount($count, sprintf(
+            'select count(*) from %slistmessage where listid = %d',
+            $this->db()['prefix'],
+            $this->replaceIds('{list:'.$list.'}')
+        ));
+    }
+
+    /**
+     * @Then list :list should have :count subscribers
+     */
+    public function listShouldHaveSubscribers($list, $count)
+    {
+        $this->assertCount($count, sprintf(
+            'select count(*) from %slistuser where listid = %d',
+            $this->db()['prefix'],
+            $this->replaceIds('{list:'.$list.'}')
+        ));
+    }
+
+    /**
+     * @Given subscriber :email is blacklisted
+     */
+    public function subscriberIsBlacklisted($email)
+    {
+        $this->execute(sprintf(
+            "update %suser_user set blacklisted = 1 where email = '%s'",
+            $this->db()['prefix'],
+            $this->escape($email)
+        ));
+    }
+
+    /**
+     * Blacklisted the way the "jump off" unsubscribe does it, which reconcileusers
+     * option deleteblacklistedunsubscribed looks for.
+     *
+     * @Given subscriber :email unsubscribed with "jump off"
+     */
+    public function subscriberUnsubscribedWithJumpOff($email)
+    {
+        $prefix = $this->db()['prefix'];
+        $this->subscriberIsBlacklisted($email);
+        $email = $this->escape($email);
+        $this->execute(sprintf("delete from %suser_blacklist where email = '%s'", $prefix, $email));
+        $this->execute(sprintf("delete from %suser_blacklist_data where email = '%s'", $prefix, $email));
+        $this->execute(sprintf("insert into %suser_blacklist (email, added) values('%s', now())", $prefix, $email));
+        $this->execute(sprintf(
+            "insert into %suser_blacklist_data (email, name, data) values('%s', 'reason', '%s')",
+            $prefix,
+            $email,
+            $this->escape('"Jump off" set, reason not requested')
+        ));
+    }
+
+    /**
+     * @Given an empty list :list owned by :login exists
+     */
+    public function anEmptyListExists($list, $login)
+    {
+        $prefix = $this->db()['prefix'];
+        $this->execute(sprintf("delete from %slist where name = '%s'", $prefix, $this->escape($list)));
+        $this->execute(sprintf(
+            "insert into %slist (name, description, entered, active, owner)
+            select '%s', '', now(), 1, id from %sadmin where loginname = '%s'",
+            $prefix,
+            $this->escape($list),
+            $prefix,
+            $this->escape($login)
+        ));
+    }
+
+    /**
+     * @Then subscriber :email should exist
+     */
+    public function subscriberShouldExist($email)
+    {
+        $this->assertCount(1, sprintf(
+            "select count(*) from %suser_user where email = '%s'",
+            $this->db()['prefix'],
+            $this->escape($email)
+        ));
+    }
+
+    /**
+     * @Then list :list should exist
+     */
+    public function listShouldExist($list)
+    {
+        $this->assertCount(1, sprintf(
+            "select count(*) from %slist where name = '%s'",
+            $this->db()['prefix'],
+            $this->escape($list)
+        ));
+    }
+
+    /**
+     * Open the subscriber page and submit its form with a new email address. When the page shows
+     * no edit form (access refused), nothing is submitted.
+     *
+     * @When I change the email of subscriber :email to :newEmail on the subscriber page
+     */
+    public function iChangeTheSubscriberEmail($email, $newEmail)
+    {
+        // left over from an earlier run, it would make the change fail as a duplicate
+        $this->execute(sprintf("delete from %suser_user where email = '%s'", $this->db()['prefix'], $this->escape($newEmail)));
+        $this->visitPath('/lists/admin/'.$this->replaceIds('?page=user&id={subscriber:'.$email.'}'));
+        $this->waitForPage();
+        $submitted = $this->session()->evaluateScript(sprintf(
+            "(function () { var f = document.getElementsByName('email')[0]; var b = document.getElementsByName('change')[0];".
+            " if (!f || !b) { return false; } f.value = %s; window.__behatBeforeSubmit = true; b.click(); return true; })()",
+            json_encode($newEmail)
+        ));
+        if ($submitted) {
+            $this->featureContext->spins(function () {
+                if (!$this->session()->evaluateScript("typeof window.__behatBeforeSubmit === 'undefined' && document.readyState === 'complete'")) {
+                    throw new Exception('The page has not reloaded yet');
+                }
+            });
+        }
+    }
+
+    private function assertCount($expected, $query)
+    {
+        $row = mysqli_fetch_row($this->execute($query));
+        if ((int) $row[0] !== (int) $expected) {
+            throw new ExpectationException(sprintf('Expected %d, got %d for: %s', $expected, $row[0], $query), $this->session());
+        }
+    }
+
+    private function replaceIds($text)
+    {
+        return preg_replace_callback('/\{(subscriber|list):([^}]+)\}/', function ($m) {
+            $row = mysqli_fetch_row($this->execute(sprintf(
+                $m[1] === 'list' ? "select id from %slist where name = '%s'" : "select id from %suser_user where email = '%s'",
+                $this->db()['prefix'],
+                $this->escape($m[2])
+            )));
+            if (!$row) {
+                throw new ExpectationException(sprintf('There is no %s "%s"', $m[1], $m[2]), $this->session());
+            }
+
+            return $row[0];
+        }, $text);
+    }
+
+    private function escape($value)
+    {
+        return mysqli_real_escape_string($this->db()['link'], $value);
+    }
+
+    private function execute($query)
+    {
+        $link = $this->db()['link'];
+        $result = mysqli_query($link, $query);
+        if ($result === false) {
+            throw new RuntimeException(mysqli_error($link).': '.$query);
+        }
+
+        return $result;
+    }
+
+    /**
      * Fetch a url with the browser session of the logged in admin, without following redirects,
      * and keep the status, headers and body for the "fetched response" steps.
      */

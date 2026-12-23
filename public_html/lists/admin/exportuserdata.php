@@ -10,6 +10,11 @@ if (!$_GET['id']) {
 } else {
     $id = (int)sprintf('%d', $_GET['id']);
 }
+if (!canAccessSubscriber($id)) {
+    echo Error(s('Access Denied'));
+
+    return;
+}
 
 $result = Sql_query("SELECT * FROM {$tables['user']} where id = $id");
 if (!Sql_Affected_Rows()) {
@@ -141,10 +146,12 @@ fputcsv($output, array(''), $csvColumnDelimiter);
 fputcsv($output, array('','Lists Membership'), $csvColumnDelimiter);
 fputcsv($output, array('List name','description', 'entered','modified'), $csvColumnDelimiter);
 
+// like the subscriber page, only show list owners the membership of their own lists
+$listowner = accessLevel('user') == 'all' ? '' : sprintf('and l.owner = %d', $_SESSION['logindetails']['id']);
 $listrows = Sql_Query(
     "select l.name, l.description, u.entered, u.modified from $list as l 
 left join $listuser as u on l.id = u.listid
-where u.userid = '$userid';
+where u.userid = '$userid' $listowner;
     
 ");
 

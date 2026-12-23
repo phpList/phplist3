@@ -11,6 +11,11 @@ if (!$_GET['id']) {
 } else {
     $id = sprintf('%d', $_GET['id']);
 }
+if (!canAccessSubscriber($id)) {
+    $status = s('Access Denied');
+
+    return;
+}
 $status = "";
 
 $result = Sql_query("SELECT * FROM {$GLOBALS['tables']['user']} where id = $id");

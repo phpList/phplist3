@@ -34,7 +34,13 @@ switch ($access) {
 
                 return;
             }
+        } elseif (isset($_REQUEST['id']) && $_REQUEST['id'] == 'all') {
+            // all subscribers in the system, not only those on the lists of this admin
+            Fatal_Error($GLOBALS['I18N']->get('You do not have enough privileges to view this page'));
+
+            return;
         }
+        $subselect = sprintf(' where owner = %d', $_SESSION['logindetails']['id']);
         break;
     case 'all':
     case 'view':
@@ -87,6 +93,20 @@ if (!empty($_POST['importcontent'])) {
 }
 
 if (isset($_REQUEST['processtags']) && $access != 'view') {
+    foreach (array('movedestination', 'copydestination', 'movedestination_all', 'copydestination_all') as $destination) {
+        if (isset($_POST[$destination]) && !canAccessList($_POST[$destination])) {
+            echo Error(s('That is not your list'));
+
+            return;
+        }
+    }
+    if (!empty($_POST['user']) && is_array($_POST['user'])) {
+        foreach (array_keys($_POST['user']) as $taggedId) {
+            if (!canAccessSubscriber($taggedId)) {
+                unset($_POST['user'][$taggedId]);
+            }
+        }
+    }
     $msg = $GLOBALS['I18N']->get('Processing').' .... <br/>';
     if (isset($_POST['tagaction']) && !empty($_POST['user']) && is_array($_POST['user'])) {
         switch ($_POST['tagaction']) {
@@ -181,6 +201,8 @@ if (isset($_POST['add'])) {
         if (Sql_affected_rows()) {
             echo '<p>'.$GLOBALS['I18N']->get('Users found, click add to add this user').":<br /><ul>\n";
             while ($user = Sql_fetch_array($result)) {
+                // allow adding this one, the admin knows the email address
+                $_SESSION['foundsubscribers'][(int) $user['id']] = true;
                 printf('<li>[ '.PageLink2('members', $GLOBALS['I18N']->get('Add'),
                         "add=1&amp;id=$id&amp;doadd=".$user['id']).' ] %s </li>',
                     $user['email']);
@@ -239,9 +261,14 @@ if (isset($_REQUEST['doadd'])) {
                 $tables['user_attribute'], $row['id'], $userid, $value));
         }
     } else {
-        $query = "replace into $tables[listuser] (userid,listid,entered)
- values({$_REQUEST['doadd']},$id,now())";
-        $result = Sql_query($query);
+        $doadd = (int) $_REQUEST['doadd'];
+        if (empty($_SESSION['foundsubscribers'][$doadd]) && !canAccessSubscriber($doadd)) {
+            echo Error(s('Access Denied'));
+
+            return;
+        }
+        $result = Sql_query(sprintf('replace into %s (userid,listid,entered) values(%d,%d,now())',
+            $tables['listuser'], $doadd, $id));
     }
     echo '<br /><font color=red size=+2>'.$GLOBALS['I18N']->get('User added').'</font><br />';
 }

@@ -5,6 +5,11 @@ $id = sprintf('%d', $_GET['id']);
 if (!$id) {
     return '';
 }
+if (!canAccessCampaign($id)) {
+    $status = s('Access Denied');
+
+    return;
+}
 /*
 $message = Sql_Fetch_Assoc_Query(sprintf('select * from %s where id = %d',$GLOBALS['tables']['message'],$id));
 if ($message['id'] != $id) return '';
