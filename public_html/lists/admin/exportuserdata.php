@@ -76,8 +76,8 @@ fputcsv($output, array(' '), $csvColumnDelimiter);
 fputcsv($output, array('','Campaign Info'), $csvColumnDelimiter);
 fputcsv($output, array('Message ID', 'Entered','Viewed', 'Response time'), $csvColumnDelimiter);
 $msgsrows = Sql_Query(sprintf('select messageid,entered,viewed,(viewed = 0 or viewed is null) as notviewed,
-    abs(unix_timestamp(entered) - unix_timestamp(viewed)) as responsetime from %s where userid = %d and status = "sent" order by entered desc',
-    $GLOBALS['tables']['usermessage'], $user['id']));
+    abs(unix_timestamp(entered) - unix_timestamp(viewed)) as responsetime from %s where userid = %d and status = "sent" %s order by entered desc',
+    $GLOBALS['tables']['usermessage'], $user['id'], ownedCampaignsAnd('messageid')));
 
 
 // loop over the rows, outputting them
@@ -97,7 +97,7 @@ select
 from 
     %s as message_bounce
 where 
-    user = %d', $GLOBALS['tables']['user_message_bounce'], $user['id']));
+    user = %d %s', $GLOBALS['tables']['user_message_bounce'], $user['id'], ownedBouncesAnd('message_bounce.message')));
 
 while ($row = Sql_Fetch_Assoc($bouncesrows))
     fputcsv($output, $row, $csvColumnDelimiter);
@@ -167,10 +167,10 @@ fputcsv($output, array('URL', 'Forward','First Clicked', 'Latest Clicked', 'clic
 $linkrows = Sql_Query(
     sprintf(
         'select url, forward, firstclick, latestclick, clicked, messageid 
-                from %s where userid = %d'
+                from %s where userid = %d %s'
 
 
-        , $GLOBALS['tables']['linktrack'], $user['id'])
+        , $GLOBALS['tables']['linktrack'], $user['id'], ownedCampaignsAnd('messageid'))
 );
 
 while ($row = Sql_Fetch_Assoc($linkrows))
@@ -183,10 +183,10 @@ fputcsv($output, array('Message ID', 'Forward ID','First Click', 'Latest Click',
 $umlrows = Sql_Query(
     sprintf(
         'select messageid, forwardid, firstclick, latestclick, clicked, htmlclicked, textclicked 
-                from %s where userid = %d'
+                from %s where userid = %d %s'
 
 
-        , $GLOBALS['tables']['linktrack_uml_click'], $user['id'])
+        , $GLOBALS['tables']['linktrack_uml_click'], $user['id'], ownedCampaignsAnd('messageid'))
 );
 
 while ($row = Sql_Fetch_Assoc($umlrows))
@@ -202,14 +202,13 @@ $userclickrows = Sql_Query('
     SELECT
         url,
         forwardid,
-        uml_click.messageid,
-        MIN(firstclick) AS firstclick,
-        MAX(latestclick) AS latestclick,
-        SUM(clicked) AS clicked,
         GROUP_CONCAT(
                 messageid
             ORDER BY
-                messageid SEPARATOR \' \') AS messageid
+                messageid SEPARATOR \' \') AS messageid,
+        MIN(firstclick) AS firstclick,
+        MAX(latestclick) AS latestclick,
+        SUM(clicked) AS clicked
     FROM 
         '.$GLOBALS['tables']['linktrack_uml_click'].' AS uml_click
     JOIN
@@ -217,7 +216,7 @@ $userclickrows = Sql_Query('
     JOIN 
         '.$GLOBALS['tables']['linktrack_forward'].' AS forward ON forward.id = uml_click.forwardid
     WHERE 
-        uml_click.userid = '.sprintf('%d', $user['id']).'
+        uml_click.userid = '.sprintf('%d', $user['id']).ownedCampaignsAnd('uml_click.messageid').'
     GROUP BY 
         forwardid
     ORDER BY 

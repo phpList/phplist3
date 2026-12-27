@@ -39,11 +39,12 @@ if (Sql_Table_Exists($GLOBALS['tables']['usermessage'])) {
                 where umb.message = messageid and umb.user = userid
             ) as bouncetime
             from %s
-            where userid = %d and status = "sent"
+            where userid = %d and status = "sent" %s
             order by entered desc',
         $GLOBALS['tables']['user_message_bounce'],
         $GLOBALS['tables']['usermessage'],
-        $user['id']
+        $user['id'],
+        ownedCampaignsAnd('messageid')
     ));
     $num = Sql_Affected_Rows();
 } else {

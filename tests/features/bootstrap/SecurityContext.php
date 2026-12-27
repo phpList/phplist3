@@ -428,7 +428,8 @@ JS;
             $this->escape(strtolower($login)),
             $this->escape($login.'@example.com'),
             hash('sha256', $password),
-            $this->escape(serialize(array_fill_keys(
+            // "unset" is an admin whose privileges were never stored
+            $privileges === 'unset' ? '' : $this->escape(serialize(array_fill_keys(
                 array('subscribers', 'campaigns', 'statistics', 'settings'),
                 $privileges === 'all'
             )))
@@ -552,6 +553,34 @@ JS;
                 $this->session()
             );
         }
+    }
+
+    /**
+     * A campaign that was sent to, clicked by and bounced for the subscriber.
+     *
+     * @Given a campaign :title owned by :login was sent to :email with link :url
+     */
+    public function aCampaignWasSentTo($title, $login, $email, $url)
+    {
+        $prefix = $this->db()['prefix'];
+        $link = $this->db()['link'];
+        $title = $this->escape($title);
+        $url = $this->escape($url);
+        $userId = (int) $this->replaceIds('{subscriber:'.$email.'}');
+        $this->execute(sprintf("delete from %slinktrack_forward where url = '%s'", $prefix, $url));
+        $this->execute(sprintf(
+            "insert into %smessage (subject, fromfield, tofield, replyto, message, entered, status, owner, uuid)
+            select '%s', '', '', '', '', now(), 'sent', id, uuid() from %sadmin where loginname = '%s'",
+            $prefix, $title, $prefix, $this->escape($login)
+        ));
+        $messageId = mysqli_insert_id($link);
+        $this->execute(sprintf("insert into %smessagedata (id, name, data) values(%d, 'campaigntitle', '%s')", $prefix, $messageId, $title));
+        $this->execute(sprintf("insert into %susermessage (messageid, userid, entered, status) values(%d, %d, now(), 'sent')", $prefix, $messageId, $userId));
+        $this->execute(sprintf('insert into %suser_message_bounce (user, message, bounce, time) values(%d, %d, %d, now())', $prefix, $userId, $messageId, $messageId));
+        $this->execute(sprintf("insert into %slinktrack (messageid, userid, url, forward, clicked) values(%d, %d, '%s', '%s', 1)", $prefix, $messageId, $userId, $url, $url));
+        $this->execute(sprintf("insert into %slinktrack_forward (url, urlhash, uuid) values('%s', md5('%s'), uuid())", $prefix, $url, $url));
+        $this->execute(sprintf('insert into %slinktrack_uml_click (messageid, userid, forwardid, firstclick, latestclick, clicked) values(%d, %d, %d, now(), now(), 1)',
+            $prefix, $messageId, $userId, mysqli_insert_id($link)));
     }
 
     private function configValue($item)

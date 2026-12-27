@@ -146,3 +146,33 @@ Feature: Restricted admins stay within their own privileges, lists and subscribe
         And I post "targetlist[{list:Other list}]=signup&targetlist[{list:Own list}]=signup" to the storemessage url of that campaign
         Then list "Other list" should be targeted by "0" campaigns
         And list "Own list" should be targeted by "1" campaigns
+
+    Scenario Outline: A list owner only sees their own campaigns in the data of a shared subscriber
+        Given a campaign "Own campaign" owned by "listowner" was sent to "own@example.com" with link "https://own.example.com/"
+        And a campaign "Other campaign" owned by "admin" was sent to "own@example.com" with link "https://other.example.com/"
+        When I log in as "listowner" with password "Restricted123+"
+        And I request the admin url "<url>" with a csrf token
+        Then the fetched response should contain "<own>"
+        And the fetched response should not contain "<other>"
+        And the fetched response status should be "200"
+        When I go to "/lists/admin/?page=logout"
+        And I log in as "admin" with password "Mypassword123+"
+        And I request the admin url "<url>" with a csrf token
+        Then the fetched response should contain "<own>"
+        And the fetched response should contain "<other>"
+
+        Examples:
+            | url                                                              | own                      | other                      |
+            | ?page=pageaction&action=campaigns&id={subscriber:own@example.com} | Own campaign             | Other campaign             |
+            | ?page=pageaction&action=bounces&id={subscriber:own@example.com}   | Own campaign             | Other campaign             |
+            | ?page=exportuserdata&id={subscriber:own@example.com}              | https://own.example.com/ | https://other.example.com/ |
+
+    Scenario: An admin without stored privileges cannot open the queue processing page
+        Given a restricted admin "nostored" with password "Restricted123+" and "unset" privileges exists
+        When I log in as "nostored" with password "Restricted123+"
+        And I request the admin url "?page=processqueue" with a csrf token
+        Then the fetched response should contain "this page can only be used by super admins"
+        When I go to "/lists/admin/?page=logout"
+        And I log in as "admin" with password "Mypassword123+"
+        And I request the admin url "?page=processqueue" with a csrf token
+        Then the fetched response should not contain "this page can only be used by super admins"

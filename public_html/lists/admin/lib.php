@@ -2186,10 +2186,10 @@ function activateRemoteQueue()
             $result .= s('Unknown error');
         }
         $result .= '<p><a href="./?page=hostedprocessqueuesetup" class="button">'.s('Change settings').'</a></p>';
-        $result .= '<p><a href="./?page=processqueue&pqchoice=local" class="button">'.s('Run queue locally').'</a></p>';
+        $result .= '<p><a href="./?page=processqueue&pqchoice=local'.addCsrfGetToken().'" class="button">'.s('Run queue locally').'</a></p>';
     } else {
         $result .= '<h3>'.s('Error activating remote queue processing').'</h3>';
-        $result .= '<p><a href="./?page=processqueue&pqchoice=local" class="button">'.s('Run queue locally').'</a></p>';
+        $result .= '<p><a href="./?page=processqueue&pqchoice=local'.addCsrfGetToken().'" class="button">'.s('Run queue locally').'</a></p>';
     }
 
     return $result;

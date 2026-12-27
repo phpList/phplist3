@@ -159,6 +159,38 @@ function canAccessCampaign($messageid)
 }
 
 /**
+ * SQL condition that limits a query on campaign data to the campaigns the current admin may use.
+ *
+ * @param string $column the column that holds the campaign id
+ *
+ * @return string condition starting with "and", or an empty string when the admin can use every campaign
+ */
+function ownedCampaignsAnd($column)
+{
+    $access = accessLevel('message');
+    if ($access == 'all') {
+        return '';
+    }
+    if ($access != 'owner') {
+        return ' and 1 = 0 ';
+    }
+
+    return sprintf(' and %s in (select id from %s where owner = %d) ',
+        $column, $GLOBALS['tables']['message'], $_SESSION['logindetails']['id']);
+}
+
+/**
+ * SQL condition for bounces, like ownedCampaignsAnd. Bounces of system messages (campaign id -1)
+ * do not belong to a campaign, so they are always included.
+ */
+function ownedBouncesAnd($column)
+{
+    $owned = ownedCampaignsAnd($column);
+
+    return $owned === '' ? '' : sprintf(' and (%s = -1 or (1 = 1 %s)) ', $column, $owned);
+}
+
+/**
  * Whether the current admin may view and change a subscriber: super users, or the owner of a list
  * the subscriber is on. A subscriber that was just added is not on any list yet, so it stays
  * available to the admin who added it, for the rest of the session or until it is put on a list.
