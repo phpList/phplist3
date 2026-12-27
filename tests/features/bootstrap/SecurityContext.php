@@ -797,6 +797,68 @@ JS;
         }
     }
 
+    /**
+     * @Given admin :login requested the password reset token :token :hours hours ago
+     */
+    public function adminRequestedAPasswordResetToken($login, $token, $hours)
+    {
+        $prefix = $this->db()['prefix'];
+        $this->execute(sprintf("delete from %sadmin_password_request where key_value = '%s'", $prefix, $this->escape($token)));
+        $this->execute(sprintf(
+            "insert into %sadmin_password_request (date, admin, key_value)
+            select date_sub(now(), interval %d hour), id, '%s' from %sadmin where loginname = '%s'",
+            $prefix,
+            $hours,
+            $this->escape($token),
+            $prefix,
+            $this->escape($login)
+        ));
+    }
+
+    /**
+     * Posts straight to the branch of the login page that writes the password, without opening the reset link first.
+     *
+     * @When I post the new password :password for admin :login with the reset token :token
+     */
+    public function iPostANewPasswordWithResetToken($password, $login, $token)
+    {
+        $row = mysqli_fetch_row($this->execute(sprintf(
+            "select id from %sadmin where loginname = '%s'",
+            $this->db()['prefix'],
+            $this->escape($login)
+        )));
+        $this->visitPath('/lists/admin/');
+        $this->waitForPage();
+        $this->fetch(
+            '/lists/admin/?page=login&token='.urlencode($token),
+            'POST',
+            http_build_query(array('password1' => $password, 'password2' => $password, 'admin' => $row[0]))
+        );
+    }
+
+    /**
+     * @When I request the password reset link with token :token
+     */
+    public function iRequestThePasswordResetLink($token)
+    {
+        $this->visitPath('/lists/admin/');
+        $this->waitForPage();
+        $this->fetch('/lists/admin/?page=login&token='.urlencode($token));
+    }
+
+    /**
+     * @Then the password of admin :login should be :password
+     */
+    public function thePasswordOfAdminShouldBe($login, $password)
+    {
+        $this->assertCount(1, sprintf(
+            "select count(*) from %sadmin where loginname = '%s' and password = '%s'",
+            $this->db()['prefix'],
+            $this->escape($login),
+            hash('sha256', $password)
+        ));
+    }
+
     private function assertCount($expected, $query)
     {
         $row = mysqli_fetch_row($this->execute($query));
