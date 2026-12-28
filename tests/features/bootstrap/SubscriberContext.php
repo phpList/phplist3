@@ -168,10 +168,18 @@ EOC;
     public function iCheckAsTargetList($name)
     {
         $page = $this->featureContext->getSession()->getPage();
-        $element = $page->find('xpath',"//*[contains(text(),'{$name}')]");
-        $input = $element->find('xpath',"//input[@type='checkbox']");
-        $value = $input->getAttribute('name');
-        $this->featureContext->checkOption($value);
+        $checkbox = $page->find('xpath', sprintf(
+            '//input[@type="checkbox"][starts-with(@name, "targetlist[")][contains(normalize-space(ancestor::li[1]), "%s")]',
+            $name
+        ));
+        if ($checkbox === null) {
+            throw new Exception(sprintf('There is no target list "%s"', $name));
+        }
+
+        // the lists are divided over tabs by category, and only the lists of the open tab can be checked
+        $category = $checkbox->find('xpath', 'ancestor::div[starts-with(@id, "targetlist")][1]');
+        $page->find('css', sprintf('a[href="#%s"]', $category->getAttribute('id')))->click();
+        $checkbox->check();
     }
 
     /**

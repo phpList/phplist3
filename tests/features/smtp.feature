@@ -1,4 +1,4 @@
-@wip
+@emptySentMail
 Feature: SMTP Mail test
 
     Scenario: Sending a test email
@@ -18,10 +18,10 @@ Feature: SMTP Mail test
         And I press "sendtest"
         And I wait for 1 seconds
         Then I must see "Success"
-#        Then I should have email sent from address "me@mydomain.com"
-#        And I should have email sent from "From Me"
-#        And I should have email sent to address "admin@phplist.dev"
-#        And I should have email sent contains "This is the Content of the Campaign"
+        And I should have email sent from address "me@mydomain.com"
+        And I should have email sent from "From Me"
+        And I should have email sent to address "admin@phplist.dev"
+        And I should have email sent contains "This is the Content of the Campaign"
 
     Scenario: Sending campaign with list subscribers
         Given I have logged in as an administrator
@@ -46,24 +46,22 @@ Feature: SMTP Mail test
         And I fill in "footer" with "This is the Footer of the campaign"
         And I fill in "campaigntitle" with "SMTP Campaign Title"
         And I press "Save and continue editing"
-        And I follow "Format"
+        And I open the campaign tab "Format"
         And I press "Save and continue editing"
-        And I follow "Lists"
+        And I open the campaign tab "Lists"
         And I check "my test list" as target list
         And I press "Save and continue editing"
-        When I follow "Finish"
+        When I open the campaign tab "Finish"
         And I press "Send"
         Then I must see "Campaign added"
         And I must see "Campaign queued"
-        When I follow "View progress"
+        When I go to "/lists/admin/?page=messages&tab=active"
         Then I must see "submitted"
-
-#        Then I must see "Processing queued campaigns"
-#        And I should have email sent from "From Me"
-#        And I should have email sent from address "me@mydomain.com"
-#        And I should have email sent to address "test1@phplist.dev"
-#        And I should have email sent to address "test2@phplist.dev"
-#        And I should have email sent to address "test3@phplist.dev"
-#        And I should have email sent contains "This is the Content of the SMTP Campaign"
-#        And I should have email sent contains "This is the Footer of the campaign"
-
+        When I process the queue from the command line
+        Then I should have email sent from "From Me"
+        And I should have email sent from address "me@mydomain.com"
+        And I should have email sent to address "user0@phplist.dev"
+        And I should have email sent to address "user1@phplist.dev"
+        And I should have email sent to address "user2@phplist.dev"
+        And I should have email sent contains "This is the Content of the SMTP Campaign"
+        And I should have email sent contains "This is the Footer of the campaign"

@@ -6,7 +6,7 @@
         "behat/mink-selenium2-driver": "@stable",
         "behat/behat": "@stable",
         "se/selenium-server-standalone": "^2.52",
-        "zbateson/mail-mime-parser": "^1.1",
+        "zbateson/mail-mime-parser": "^3.0.10",
         "genesis/behat-fail-aid": "dev-master",
         "bex/behat-screenshot": "dev-master"
     },

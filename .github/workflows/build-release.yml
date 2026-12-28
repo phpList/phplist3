@@ -87,7 +87,7 @@ jobs:
           chmod 777 output/screenshots
           mkdir /tmp/screenshots
           chmod 777 /tmp/screenshots
-          mkdir -p build/mails
+          mkdir -p output/mails
           smtp-sink -c -d "output/mails/%Y%m%d%H/%M."  2500 1024 &
           ./bin/start-selenium > output/selenium.log 2>&1 &
           sleep 5
