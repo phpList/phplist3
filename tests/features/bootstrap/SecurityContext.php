@@ -145,11 +145,22 @@ class SecurityContext implements Context
      * Post to the storemessage action of the remembered campaign using the session of the logged in admin.
      *
      * @When I post subject :subject to the storemessage action of that campaign
-     * @When I post subject :subject to the storemessage action of that campaign :withToken a csrf token
      */
-    public function iPostToStoreMessage($subject, $withToken = 'with')
+    public function iPostToStoreMessage($subject)
     {
-        $withToken = $withToken !== 'without';
+        $this->postToStoreMessage($subject, true);
+    }
+
+    /**
+     * @When I post subject :subject to the storemessage action of that campaign without a csrf token
+     */
+    public function iPostToStoreMessageWithoutToken($subject)
+    {
+        $this->postToStoreMessage($subject, false);
+    }
+
+    private function postToStoreMessage($subject, $withToken)
+    {
         $script = <<<JS
 (function () {
     var html = document.documentElement.innerHTML;
@@ -183,7 +194,10 @@ JS;
      * Set a form field by name through JavaScript, so that the value (HTML, quotes, script tags)
      * is stored exactly as written, including fields on campaign tabs that are not visible.
      *
-     * @Given I set the campaign field :name to:
+     * The pattern is a regex with an unnamed group on purpose: Behat 3.5 passes a :name placeholder as a
+     * named argument and the text block as a positional one, which is a fatal error on PHP 8.
+     *
+     * @Given /^I set the campaign field "([^"]*)" to:$/
      */
     public function iSetTheCampaignFieldTo($name, PyStringNode $value)
     {
