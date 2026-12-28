@@ -42,6 +42,9 @@ define('PHPMAILER_SECURE',false);
 // on unmanaged systems
 
 define('TEST', 0);
+
+// show the private lists a subscriber is on in the preferences page
+define('PREFERENCEPAGE_SHOW_PRIVATE_LISTS', 1);
 /*
 
 ==============================================================================================================

@@ -41,6 +41,35 @@ class FeatureContext extends MinkContext
             'admin_password' => $admin['password']
         );
     }
+    /**
+     * Connects with the credentials of the config file the web server uses.
+     *
+     * @return mysqli
+     */
+    public function getMysqli()
+    {
+        if ($this->db === null) {
+            $config = file_get_contents(__DIR__.'/../../../public_html/lists/config/config.php');
+            $read = function ($name) use ($config) {
+                preg_match('/^\$'.$name.'\s*=\s*[\'"]([^\'"]*)[\'"]/m', $config, $m);
+
+                if (!isset($m[1])) {
+                    throw new \RuntimeException('Missing $'.$name.' in config.php');
+                }
+
+                return $m[1];
+            };
+            $this->db = new mysqli(
+                $read('database_host'),
+                $read('database_user'),
+                $read('database_password'),
+                $read('database_name')
+            );
+        }
+
+        return $this->db;
+    }
+
     public function __call($method, $parameters)
     {
         // we try to call the method on the Page first
