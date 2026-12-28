@@ -153,8 +153,9 @@
     "symfony/config": "@stable",
     "se/selenium-server-standalone": "^2.52",
     "bex/behat-screenshot": "^1.2",
-    "zbateson/mail-mime-parser": "^1.1",
-    "genesis/behat-fail-aid": "^3.7"
+    "zbateson/mail-mime-parser": "^3.0.10",
+    "genesis/behat-fail-aid": "^3.7",
+    "php-di/php-di": "^6.4"
   },
   "prefer-stable": true,
   "config": {

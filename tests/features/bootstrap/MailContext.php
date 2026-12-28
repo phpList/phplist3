@@ -9,18 +9,43 @@ use Behat\Gherkin\Node\TableNode;
  */
 class MailContext implements Context
 {
-    private $mailDir;
-
     /**
-     * @var Message[]
+     * How long to wait for an email to arrive, in seconds
      */
-    private $messages = [];
+    const MAX_WAIT = 10;
+
+    private $mailDir;
 
     private $renderSentEmailTable = true;
 
     public function __construct($mail_dir)
     {
         $this->mailDir = $mail_dir;
+    }
+
+    /**
+     * Send the queued campaigns, the way a cron job does
+     *
+     * @When I process the queue from the command line
+     */
+    public function iProcessTheQueueFromTheCommandLine()
+    {
+        $lists = dirname(__DIR__, 3).'/public_html/lists';
+        $command = sprintf(
+            '%s %s -c %s -p processqueue 2>&1',
+            escapeshellarg(PHP_BINARY),
+            escapeshellarg($lists.'/admin/index.php'),
+            escapeshellarg($lists.'/config/config.php')
+        );
+        exec($command, $output, $exitCode);
+
+        if ($exitCode !== 0) {
+            throw new \Exception(sprintf(
+                "Processing the queue failed with exit code %d:\n%s",
+                $exitCode,
+                implode(PHP_EOL, $output)
+            ));
+        }
     }
 
     /**
@@ -35,8 +60,6 @@ class MailContext implements Context
         foreach($files as $file){
             unlink($file);
         }
-        // always empty messages before scenario begin
-        $this->messages = [];
     }
 
     /**
@@ -161,39 +184,35 @@ class MailContext implements Context
         throw new AssertSentEmailException($message);
     }
 
+    /**
+     * Check that one of the emails has the expected value, waiting for it to arrive
+     */
     private function assertEmailProperty($property,$expected, $assertContains = false)
     {
-        $state = false;
-        foreach($this->getMessages() as $message){
-            $callback = [$message,$property];
-            if(!is_callable($callback)){
-                throw new \Exception(
-                    sprintf(
-                        'Function "%s" is not callable for "%s" class.',
-                        $property,
-                        get_class($message)
-                    )
-                );
-            }
-            $value = call_user_func($callback);
-            if(is_array($value)){
-                if(in_array($expected,$value)){
-                    $state = true;
-                    break;
+        $giveUpAt = time() + self::MAX_WAIT;
+        do {
+            foreach($this->getMessages() as $message){
+                if($this->messageMatches($message,$property,$expected,$assertContains)){
+                    return true;
                 }
             }
-            elseif($assertContains){
-                if(strpos($value,$expected) !== false){
-                    $state = true;
-                    break;
-                }
-            }
-            elseif($value == $expected){
-                $state = true;
-                break;
-            }
+            usleep(500000);
+        } while (time() < $giveUpAt);
+
+        return false;
+    }
+
+    private function messageMatches(Message $message,$property,$expected,$assertContains)
+    {
+        $value = $message->$property();
+        if(is_array($value)){
+            return in_array($expected,$value);
         }
-        return $state;
+        if($assertContains){
+            return strpos((string) $value,$expected) !== false;
+        }
+
+        return $value == $expected;
     }
 
     /**
@@ -201,24 +220,35 @@ class MailContext implements Context
      */
     private function getMessages()
     {
-        if(empty($this->messages)){
-            $files = $this->getMailFiles();
-            foreach($files as $file){
-                $contents = file_get_contents($file,LOCK_EX);
-                $this->messages[] = Message::from($contents);
-            }
+        $messages = [];
+        foreach($this->getMailFiles() as $file){
+            $messages[] = Message::from(file_get_contents($file));
         }
-        return $this->messages;
+
+        return $messages;
     }
 
+    /**
+     * smtp-sink stores the emails in a directory for each hour, so look in the subdirectories as well
+     *
+     * @return string[]
+     */
     private function getMailFiles()
     {
         clearstatcache(true);
         $files = [];
-        foreach(scandir($this->mailDir) as $fileName){
-            if($fileName == '.' || $fileName == '..') continue;
-            $files[] = $this->mailDir.DIRECTORY_SEPARATOR.$fileName;
+        if(!is_dir($this->mailDir)){
+            return $files;
         }
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->mailDir, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach($iterator as $file){
+            if($file->isFile()){
+                $files[] = $file->getPathname();
+            }
+        }
+
         return $files;
     }
 }

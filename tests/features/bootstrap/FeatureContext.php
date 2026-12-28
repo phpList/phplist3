@@ -287,6 +287,31 @@ class FeatureContext extends MinkContext
     }
 
     /**
+     * Open one of the numbered tabs of the campaign page. "I follow" can pick a hidden menu link with the same word.
+     *
+     * @When /^I open the campaign tab "([^"]*)"$/
+     */
+    public function iOpenTheCampaignTab($name)
+    {
+        $this->getSession()->wait(5000, "document.readyState === 'complete'");
+        $this->spins(function () use ($name) {
+            foreach ($this->getSession()->getPage()->findAll('css', '#sendtabs a') as $tab) {
+                if (strpos($tab->getText(), $name) !== false) {
+                    $tab->click();
+
+                    return;
+                }
+            }
+
+            throw new ExpectationException(sprintf('There is no campaign tab "%s"', $name), $this->getSession());
+        }, 5);
+        $this->getSession()->wait(
+            5000,
+            sprintf("document.readyState === 'complete' && location.search.indexOf('tab=%s') > -1", $name)
+        );
+    }
+
+    /**
      * @Then /^I wait for the ajax response$/
      */
     public function iWaitForTheAjaxResponse()
