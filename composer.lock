@@ -1579,12 +1579,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/TatevikGr/phplist-plugin-ckeditor5.git",
-                "reference": "8f720a3ea8564f7ea78fc2c8974baf4dcdfb1ad1"
+                "reference": "afa8f5c842989c7c2a9f54f247395ec82ece1a2c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/TatevikGr/phplist-plugin-ckeditor5/zipball/8f720a3ea8564f7ea78fc2c8974baf4dcdfb1ad1",
-                "reference": "8f720a3ea8564f7ea78fc2c8974baf4dcdfb1ad1",
+                "url": "https://api.github.com/repos/TatevikGr/phplist-plugin-ckeditor5/zipball/afa8f5c842989c7c2a9f54f247395ec82ece1a2c",
+                "reference": "afa8f5c842989c7c2a9f54f247395ec82ece1a2c",
                 "shasum": ""
             },
             "default-branch": true,
@@ -1605,7 +1605,7 @@
                 "source": "https://github.com/TatevikGr/phplist-plugin-ckeditor5/tree/master",
                 "issues": "https://github.com/TatevikGr/phplist-plugin-ckeditor5/issues"
             },
-            "time": "2026-12-07T12:15:30+00:00"
+            "time": "2026-12-16T13:32:45+00:00"
         }
     ],
     "packages-dev": [
