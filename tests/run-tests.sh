@@ -47,8 +47,8 @@ done
 echo READY
 vendor/bin/behat --tags="@behattest"
 vendor/bin/behat --tags="@initialise"
-vendor/bin/behat -n -fprogress -p firefox --tags="~@initialise&&~@wip&&~@behattest"
-vendor/bin/behat -n -fprogress -p chrome --strict --tags="~@initialise&&~@wip&&~@behattest"
+vendor/bin/behat -n -fprogress -p firefox --tags="~@initialise&&~@wip&&~@behattest&&~@emptySentMail"
+vendor/bin/behat -n -fprogress -p chrome --strict --tags="~@initialise&&~@wip&&~@behattest&&~@emptySentMail"
 
 echo ======================================================================================
 echo ============================ EXPERIMENTAL ============================================

@@ -18,7 +18,7 @@ default:
                         username: admin
                         password: Mypassword123+
                 - MailContext:
-                    mail_dir: %paths.base%/output/mails
+                    mail_dir: %paths.base%/build/mails
                 - SubscriberContext
                 - UserContext
     extensions:
