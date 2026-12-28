@@ -95,11 +95,20 @@ function deleteOldTokens()
     $query = Sql_Query($SQLquery);
 }
 
+// purge expired tokens on every request, so an expired token can never be redeemed by a direct POST
+deleteOldTokens();
+
 //if (ENCRYPT_PASSWORDS) {
 if (isset($_POST['password1']) && isset($_POST['password2'])) {
     $SQLquery = sprintf('select date, admin from %s where key_value = "%s" and admin = %d',
         $GLOBALS['tables']['admin_password_request'], sql_escape($_GET['token']), $_POST['admin']);
     $tokenData = Sql_Fetch_Row_Query($SQLquery);
+    if (empty($tokenData)) {
+        // unknown or expired token (expired ones were removed by deleteOldTokens() above)
+        echo $GLOBALS['I18N']->get('Unknown token or time expired (More than 24 hrs. passed since the notification email was sent)');
+        echo '<p><a href="./" class="action-button">'.$GLOBALS['I18N']->get('Continue').'</a></p>';
+        exit;
+    }
     $p1 = $_POST['password1'];
     $p2 = $_POST['password2'];
     $adminId = $tokenData[1];
@@ -151,7 +160,6 @@ if (isset($_POST['password1']) && isset($_POST['password2'])) {
         echo '<br/><br/>';
         session_destroy();
         echo '<p><a href="./" class="action-button">'.$GLOBALS['I18N']->get('Continue').'</a></p>';
-        deleteOldTokens();
         exit;
     }
 } else {

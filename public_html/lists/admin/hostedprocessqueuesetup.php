@@ -32,7 +32,7 @@ if (!empty($_POST['apikey'])) {
         if (!empty($http_response_header[0]) && strpos($http_response_header[0], '200 OK') !== false) {
             $_SESSION['action_result'] = s('Error, the API key is incorrect');
         } else {
-            $_SESSION['action_result'] = s('Error, unable to connect to the phpList.com server for checking. Please verify that your webserver is able to connect to https://pqapi.phplist.com').'<br/><a href="./?page=processqueue&pqchoice=local" class="button">'.s('Use local processing instead').'</a>';
+            $_SESSION['action_result'] = s('Error, unable to connect to the phpList.com server for checking. Please verify that your webserver is able to connect to https://pqapi.phplist.com').'<br/><a href="./?page=processqueue&pqchoice=local'.addCsrfGetToken().'" class="button">'.s('Use local processing instead').'</a>';
         }
         Redirect('hostedprocessqueuesetup');
     }
@@ -46,7 +46,7 @@ if ($fopenAllowed) {
     echo '<p>'.s('This is only possible if your phpList installation is not behind a firewall').'</p>';
 } else {
     echo '<p>'.s('Your PHP settings do not allow this functionality. Please set "allow_url_fopen" in your php.ini to be "on" to continue.').'</p>';
-    echo '  <a href="./?page=processqueue&pqchoice=local" class="button">'.s('Use local processing instead').'</a>';
+    echo '  <a href="./?page=processqueue&pqchoice=local'.addCsrfGetToken().'" class="button">'.s('Use local processing instead').'</a>';
 
     return;
 }

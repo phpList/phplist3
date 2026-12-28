@@ -2,6 +2,14 @@
 
 require_once dirname(__FILE__).'/accesscheck.php';
 
+// destructive: merges/deletes subscribers and alters the subscriber table
+if (!isSuperUser()) {
+    echo s('Sorry, this page can only be used by super admins');
+
+    return;
+}
+verifyCsrfGetToken();
+
 //# @@TODO, finish and add to reconcile, and then document
 //# merge the history of two subscriber profiles, that are the same on email, except for some extraneous characters like space, newline, carriage return or tab
 ob_end_flush();

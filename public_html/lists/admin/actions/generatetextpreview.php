@@ -9,6 +9,11 @@ verifyCsrfGetToken();
 
 // generate text content
 $msgid = sprintf('%d', $_GET['id']);
+if (!canAccessCampaign($msgid)) {
+    $status = s('Access Denied');
+
+    return;
+}
 $messagedata = loadMessageData($msgid);
 // shorten to 90 chars (max message preview length)
 

@@ -58,6 +58,12 @@ switch ($access) {
         break;
 }
 
+if ($id && $access != 'view' && !canAccessSubscriber($id)) {
+    echo Error(s('Access Denied'));
+
+    return;
+}
+
 require dirname(__FILE__).'/structure.php';
 
 $struct = $DBstruct['user'];
@@ -84,7 +90,15 @@ if (!empty($_POST['change']) && ($access == 'owner' || $access == 'all')) {
     }
 
     if ($id == 0) {
+        $lastId = Sql_Fetch_Row_Query(sprintf('select max(id) from %s', $tables['user']));
         $id = addNewUser($email);
+        if ($id > (int) $lastId[0]) {
+            // not on any list yet, see canAccessSubscriber
+            $_SESSION['addedsubscribers'][(int) $id] = true;
+        } elseif (!canAccessSubscriber($id)) {
+            $_SESSION['action_result'] = s('email address %s already exists', htmlspecialchars($email));
+            Redirect('user');
+        }
         Redirect("user&id=$id");
     }
 
@@ -207,13 +221,21 @@ if (!empty($_POST['change']) && ($access == 'owner' || $access == 'all')) {
     $new_lists = array_values($_POST['subscribe']);
     $new_subscriptions = array();
     array_shift($new_lists); // remove dummy
+    $ownedLists = ownedListIds();
     foreach ($new_lists as $list) {
         $listID = sprintf('%d', $list);
+        if ($ownedLists !== null && !isset($ownedLists[$listID])) {
+            continue;
+        }
         $new_subscriptions[$listID] = listName($listID);
     }
 
     $subscribed_to = array_diff_assoc($new_subscriptions, $old_listmembership);
     $unsubscribed_from = array_diff_assoc($old_listmembership, $new_subscriptions);
+    if ($ownedLists !== null) {
+        // the memberships of other lists are kept, so do not report them as removed
+        $unsubscribed_from = array_intersect_key($unsubscribed_from, $ownedLists);
+    }
 
     // submitting page now saves everything, so check is not necessary
     if ($subselect == '') {
@@ -265,7 +287,8 @@ if (!empty($_POST['change']) && ($access == 'owner' || $access == 'all')) {
 
     addUserHistory($email, s('Update by %s', adminName($_SESSION['logindetails']['id'])), $history_entry);
     $_SESSION['action_result'] = s('Changes saved').$feedback;
-    Redirect("user&id=$id");
+    // the subscriber may have been taken off the last list of this admin
+    Redirect(canAccessSubscriber($id) ? "user&id=$id" : 'users');
     /************ END <whitout_error IF block>  (start in line 71) **********************/
 }
 
@@ -571,9 +594,12 @@ echo '<div id="lists">'.$p->display().'</div>';
 echo '</div>'; //# end of tabbed
 
 if (isset($_GET['unblacklist'])) {
-    $unblacklist = sprintf('%d', $_GET['unblacklist']);
-    unBlackList($unblacklist);
-    Redirect('user&id='.$unblacklist);
+    // the subscriber is in "id", unblacklist is only a flag
+    verifyCsrfGetToken();
+    if ($access != 'view') {
+        unBlackList($id);
+    }
+    Redirect('user&id='.$id);
 }
 
 echo '</form>';

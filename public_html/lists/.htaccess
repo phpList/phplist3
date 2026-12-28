@@ -1,6 +1,6 @@
 DirectoryIndex index.php
 
-<FilesMatch "\.(php|inc)$">
+<FilesMatch "\.(php|phtml|pht|phar|php[0-9]|inc)(\.|$)">
 	# Apache < 2.3
 	<IfModule !mod_authz_core.c>
 		Order allow,deny

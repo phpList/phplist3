@@ -12,6 +12,11 @@ if (isset($_GET['id'])) {
 if (empty($userid)) {
     return;
 }
+if (!canAccessSubscriber($userid)) {
+    $status = s('Access Denied');
+
+    return;
+}
 
 if (!empty($_GET['blacklist'])) {
     $email = Sql_Fetch_Row_Query(sprintf('select email from %s where id = %d', $GLOBALS['tables']['user'], $userid));

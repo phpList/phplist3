@@ -4,6 +4,11 @@ verifyCsrfGetToken();
 
 // generate text content
 $msgid = sprintf('%d', $_GET['id']);
+if (!canAccessCampaign($msgid)) {
+    $status = s('Access Denied');
+
+    return;
+}
 $messagedata = loadMessageData($msgid);
 
 //sleep(10); // to test the busy image

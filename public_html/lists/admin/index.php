@@ -655,8 +655,12 @@ if (!empty($_GET['action']) && $_GET['page'] != 'pageaction' && !empty($_SESSION
     $action = basename($_GET['action']);
     if (is_file(dirname(__FILE__).'/actions/'.$action.'.php')) {
         $status = '';
-        //# the page action return the result in $status
-        include dirname(__FILE__).'/actions/'.$action.'.php';
+        if (checkActionAccess($action)) {
+            //# the page action return the result in $status
+            include dirname(__FILE__).'/actions/'.$action.'.php';
+        } else {
+            $status = s('Access Denied');
+        }
         echo '<div id="actionresult">'.$status.'</div>';
     }
 }

@@ -12,6 +12,7 @@ $pluginDestination = PLUGIN_ROOTDIR;
 $pluginInfo = array();
 
 if (!empty($_GET['delete'])) {
+    verifyCsrfGetToken();
     $pluginname = preg_replace('/[^\w_-]/', '', $_GET['delete']);
     if (is_file($pluginDestination.'/'.$pluginname.'.info.txt')) {
         $pluginDetails = unserialize(file_get_contents($pluginDestination.'/'.$pluginname.'.info.txt'));
@@ -328,7 +329,7 @@ foreach ($GLOBALS['allplugins'] as $pluginname => $plugin) {
     if (!empty($pluginDetails['installUrl']) && is_writable($pluginDestination.'/'.$pluginname.'.php')) {
         //# we can only delete the ones that were installed from the interface
         $ls->addColumn($pluginname, s('delete'),
-            '<span class="delete"><a href="javascript:deleteRec(\'./?page=plugins&delete='.$pluginname.'\');" class="button" title="'.s('delete this plugin').'">'.s('delete').'</a></span>');
+            '<span class="delete"><a href="javascript:deleteRec(\'./?page=plugins&delete='.$pluginname.addCsrfGetToken().'\');" class="button" title="'.s('delete this plugin').'">'.s('delete').'</a></span>');
     }
     if (!$canEnable) {
         $details .= '<div class="detail"><span class="label">'.s('Dependency check').'</span>';

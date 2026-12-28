@@ -1,5 +1,12 @@
 <?php
 
+if (!isSuperUser()) {
+    $status = s('Sorry, this page can only be used by super admins');
+
+    return;
+}
+verifyCsrfGetToken();
+
 $req = Sql_Query(sprintf('select l.name,count(l.id) from %s l group by l.name',$GLOBALS['tables']['list']));
 cl_output(s('Merging lists'));
 while ($row = Sql_Fetch_Row($req)) {

@@ -278,17 +278,28 @@ exit;
                         <BR><BR>
                         <?php
 
-                        if (file_exists($UPLOAD_BASE_DIR.$_FILES['FCKeditor_File']['name'])) {
-                            echo 'Error : File '.$_FILES['FCKeditor_File']['name']." exists, can't overwrite it...";
+                        $uploadName = isset($_FILES['FCKeditor_File']['name']) ? basename((string) $_FILES['FCKeditor_File']['name']) : '';
+                        $uploadExt = strtolower(pathinfo($uploadName, PATHINFO_EXTENSION));
+                        $allowedImageExt = array('gif' => IMAGETYPE_GIF, 'jpg' => IMAGETYPE_JPEG, 'jpeg' => IMAGETYPE_JPEG, 'png' => IMAGETYPE_PNG);
+                        $imageInfo = !empty($_FILES['FCKeditor_File']['tmp_name']) && is_uploaded_file($_FILES['FCKeditor_File']['tmp_name'])
+                            ? getimagesize($_FILES['FCKeditor_File']['tmp_name']) : false;
+                        if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $uploadName)
+                            || !isset($allowedImageExt[$uploadExt])
+                            || !$imageInfo || $imageInfo[2] !== $allowedImageExt[$uploadExt]
+                        ) {
+                            echo 'Error : only gif, jpg and png images with a simple file name can be uploaded.';
+                            echo '<BR><BR><INPUT type="button" value=" Cancel " onclick="window.close()">';
+                        } elseif (file_exists($UPLOAD_BASE_DIR.$uploadName)) {
+                            echo 'Error : File '.htmlspecialchars($uploadName)." exists, can't overwrite it...";
                             echo '<BR><BR><INPUT type="button" value=" Cancel " onclick="window.close()">';
                         } else {
                             if (is_uploaded_file($_FILES['FCKeditor_File']['tmp_name'])) {
-                                $savefile = $UPLOAD_BASE_DIR.$_FILES['FCKeditor_File']['name'];
+                                $savefile = $UPLOAD_BASE_DIR.$uploadName;
 
                                 if (move_uploaded_file($_FILES['FCKeditor_File']['tmp_name'], $savefile)) {
                                     chmod($savefile, 0666); ?>
                                     <SCRIPT
-                                        language=javascript>window.opener.setImage('<?php echo $UPLOAD_BASE_URL.$_FILES['FCKeditor_File']['name']; ?>');
+                                        language=javascript>window.opener.setImage('<?php echo htmlspecialchars($UPLOAD_BASE_URL.rawurlencode($uploadName), ENT_QUOTES); ?>');
                                         window.close();</SCRIPT>";
                                     <?php
 

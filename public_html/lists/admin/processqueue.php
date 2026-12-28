@@ -13,6 +13,11 @@ if (!$GLOBALS['commandline']) {
 
         return;
     }
+    if (!isSuperUser()) {
+        echo s('Sorry, this page can only be used by super admins');
+
+        return;
+    }
     if (!MANUALLY_PROCESS_QUEUE) {
         echo 'This page can only be called from the commandline';
 
@@ -34,6 +39,7 @@ echo '<noscript>
 </noscript>';
 
 if (isset($_GET['pqchoice'])) {
+    verifyCsrfGetToken();
     if ($_GET['pqchoice'] == 'local') {
         SaveConfig('pqchoice', 'local', 0);
     } elseif ($_GET['pqchoice'] == 'reset') {
@@ -62,7 +68,7 @@ if (empty($pqChoice)) {
       <h4> 2. Run the queue manually in your browser</h4>
       <p><strong>Advantage</strong>: No external dependency, no additional cost.</p>
       <p><strong>Disadvantage</strong>: The need to keep your computer running, and your browser open, until everything has been sent.</p>
-      <a href="./?page=processqueue&pqchoice=local" class="button">' .s('Use local processing').'</a>
+      <a href="./?page=processqueue&pqchoice=local'.addCsrfGetToken().'" class="button">' .s('Use local processing').'</a>
   ';
 }
 
@@ -88,11 +94,11 @@ if ($pqChoice == 'local') {
   </div>';
 
     if (SHOW_PQCHOICE) {
-        echo s('Using local processing').' <p><a href="./?page=processqueue&pqchoice=reset" class="button">'.s('Reset').'</a></p>';
+        echo s('Using local processing').' <p><a href="./?page=processqueue&pqchoice=reset'.addCsrfGetToken().'" class="button">'.s('Reset').'</a></p>';
     }
 } elseif ($pqChoice == 'phplistdotcom') {
     echo '<h3>'.s('To send your queue, you use the service from phpList.com').'</h3>';
     echo '<p><a href="./?page=messages&tab=active" class="button">'.s('View progress').'</a></p>';
     echo '<p><a href="./?page=hostedprocessqueuesetup" class="button">'.s('Change settings').'</a></p>';
-    echo '<p><a href="./?page=processqueue&pqchoice=reset" class="button">'.s('Reset choice').'</a></p>';
+    echo '<p><a href="./?page=processqueue&pqchoice=reset'.addCsrfGetToken().'" class="button">'.s('Reset choice').'</a></p>';
 }

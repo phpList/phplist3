@@ -33,6 +33,19 @@ if (!$msgid && !$fwdid && !$userid) {
 $access = accessLevel('userclicks');
 switch ($access) {
     case 'owner':
+        $adminId = sprintf('%d', $_SESSION['logindetails']['id']);
+        // restrict to campaigns owned by this admin
+        $subselect = ' and message.owner = '.$adminId;
+        if ($msgid) {
+            $allow = Sql_Fetch_Row_Query(sprintf('select id from %s as message where id = %d %s',
+                $GLOBALS['tables']['message'], $msgid, $subselect));
+            if (empty($allow[0])) {
+                echo s('You do not have access to this page');
+
+                return;
+            }
+        }
+        break;
     case 'all':
         $subselect = '';
         break;
@@ -67,7 +80,7 @@ if ($msgid) {
     $messagedata = loadMessageData($msgid);
 }
 if ($userid) {
-    $userdata = Sql_Fetch_Array_query("SELECT * FROM {$tables['user']} where id = $userid $subselect");
+    $userdata = Sql_Fetch_Array_query("SELECT * FROM {$tables['user']} where id = $userid");
 }
 
 if ($fwdid && $msgid) {
@@ -122,12 +135,15 @@ if ($fwdid && $msgid) {
         SUM(clicked) AS clicked
         FROM %s AS uml_click
         JOIN %s AS user ON uml_click.userid = user.id
-        WHERE uml_click.forwardid = %d
+        JOIN %s AS message ON message.id = uml_click.messageid
+        WHERE uml_click.forwardid = %d %s
         GROUP BY uml_click.userid
         ',
         $GLOBALS['tables']['linktrack_uml_click'],
         $GLOBALS['tables']['user'],
-        $fwdid
+        $GLOBALS['tables']['message'],
+        $fwdid,
+        $subselect
     );
 } elseif ($msgid) {
     echo '<h3>'.$GLOBALS['I18N']->get('Subscribers who clicked a campaign').'</h3>';
@@ -183,8 +199,10 @@ if ($fwdid && $msgid) {
             '.$GLOBALS['tables']['user'].' AS user ON uml_click.userid = user.id
         JOIN
             '.$GLOBALS['tables']['linktrack_forward'].' AS forward ON forward.id = uml_click.forwardid
+        JOIN
+            '.$GLOBALS['tables']['message'].' AS message ON message.id = uml_click.messageid
         WHERE
-            uml_click.userid = '.sprintf('%d', $userid).'
+            uml_click.userid = '.sprintf('%d', $userid).$subselect.'
         GROUP BY
             forwardid
         ORDER BY
