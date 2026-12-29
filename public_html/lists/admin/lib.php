@@ -571,12 +571,7 @@ function sendMailPhpMailer($to, $subject, $message)
     // older (and newer!) php versions
     $fromemail = getConfig('message_from_address');
     $fromname = getConfig('message_from_name');
-    $message_replyto_address = getConfig('message_replyto_address');
-    if ($message_replyto_address) {
-        $reply_to = $message_replyto_address;
-    } else {
-        $reply_to = $from_address;
-    }
+    $replyto = getConfig('message_replyto_address');
     $destinationemail = '';
 
 //  print "Sending $to from $fromemail<br/>";
@@ -602,6 +597,9 @@ function sendMailPhpMailer($to, $subject, $message)
     $mail->add_text($textmessage);
     // 0008549: message envelope not passed to php mailer,
     $mail->Sender = $GLOBALS['message_envelope'];
+    if ($replyto) {
+        $mail->addReplyTo($replyto);
+    }
 
     //# always add the List-Unsubscribe header
     $removeurl = getConfig('unsubscribeurl');
