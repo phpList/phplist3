@@ -263,6 +263,15 @@ foreach ($GLOBALS['allplugins'] as $pluginname => $plugin) {
     $details .= '<div class="detail"><span class="label">'.s('description').'</span>';
     $details .= '<span class="value">'.$plugin->description.'</span></div>';
 
+    $releaseDate = '';
+    $risky = '';
+    if (preg_match('/\+(\d{4})(\d{2})(\d{2})$/', $plugin->version, $m) && checkdate($m[2], $m[3], $m[1])) {
+        $releaseDate = "$m[1]-$m[2]-$m[3]";
+        if ($releaseDate < date('Y-m-d', strtotime('-1 year'))) {
+            $risky = ' &#9888;&#65039;';
+        }
+    }
+
     $details .= '<div class="detail"><span class="label">'.s('version').'</span>';
     $details .= '<span class="value">'.$plugin->version.'</span>';
     $details .= sprintf(
@@ -270,6 +279,9 @@ foreach ($GLOBALS['allplugins'] as $pluginname => $plugin) {
         s('Update status'),
         $updateStatus
     );
+
+    $details .= '<div class="detail"><span class="label">'.s('Release date').'</span>';
+    $details .= '<span class="value">'.($releaseDate ? formatDateTime($releaseDate).$risky : s('unknown').' &#9888;&#65039;').'</span></div>';
 
     if (!empty($GLOBALS['developer_email'])) {
         //# show the origin of the plugin, as many may exist
