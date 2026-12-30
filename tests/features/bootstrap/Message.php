@@ -19,7 +19,7 @@ class Message
 
     public static function from($content)
     {
-        $parser = MessageParser::from($content);
+        $parser = MessageParser::from($content, true);
 
         return new static($parser);
     }

@@ -66,12 +66,12 @@ Vagrant.configure("2") do |config|
       (echo >/dev/tcp/localhost/4444) &>/dev/null || {
         vendor/bin/selenium-server-standalone -p 4444 -Dwebdriver.chrome.driver="/usr/bin/chromedriver" -Dwebdriver.gecko.driver="/usr/bin/geckodriver" &
       }
-      mkdir -p tests/build/mails
-      cd tests/build/mails
+      mkdir -p output/mails
+      cd output/mails
       (echo >/dev/tcp/localhost/2500) &>/dev/null || {
         smtp-sink -u vagrant -d "%d.%H.%M.%S" localhost:2500 1000 &
       }
-      cd ../../
+      cd ../../tests
       make test
     SCRIPT
 end

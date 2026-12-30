@@ -41,6 +41,35 @@ class FeatureContext extends MinkContext
             'admin_password' => $admin['password']
         );
     }
+    /**
+     * Connects with the credentials of the config file the web server uses.
+     *
+     * @return mysqli
+     */
+    public function getMysqli()
+    {
+        if ($this->db === null) {
+            $config = file_get_contents(__DIR__.'/../../../public_html/lists/config/config.php');
+            $read = function ($name) use ($config) {
+                preg_match('/^\$'.$name.'\s*=\s*[\'"]([^\'"]*)[\'"]/m', $config, $m);
+
+                if (!isset($m[1])) {
+                    throw new \RuntimeException('Missing $'.$name.' in config.php');
+                }
+
+                return $m[1];
+            };
+            $this->db = new mysqli(
+                $read('database_host'),
+                $read('database_user'),
+                $read('database_password'),
+                $read('database_name')
+            );
+        }
+
+        return $this->db;
+    }
+
     public function __call($method, $parameters)
     {
         // we try to call the method on the Page first
@@ -120,9 +149,22 @@ class FeatureContext extends MinkContext
      */
     public function iAmAuthenticatedAsAdmin() {
         $this->visit('/lists/admin/');
-        $this->fillField('login', $this->params['admin_username']);
-        $this->fillField('password', $this->params['admin_password']);
-        $this->pressButton('Continue');
+        $this->getSession()->wait(5000, "document.readyState === 'complete'");
+
+        // The browser session can survive from the previous scenario, in which case there is no login form to fill.
+        if ($this->getSession()->getPage()->findById('logout') === null) {
+            $this->fillField('login', $this->params['admin_username']);
+            $this->fillField('password', $this->params['admin_password']);
+            $this->pressButton('Continue');
+        }
+
+        // Clicking does not wait for the next page to load with Selenium, so wait
+        // until we are on a logged in page before the next step looks for links.
+        $this->spins(function () {
+            if ($this->getSession()->getPage()->findById('logout') === null) {
+                throw new Exception('Not logged in yet');
+            }
+        });
     }
 
     /**
@@ -242,6 +284,31 @@ class FeatureContext extends MinkContext
     {
         $num = (int) $num;
         sleep($num);
+    }
+
+    /**
+     * Open one of the numbered tabs of the campaign page. "I follow" can pick a hidden menu link with the same word.
+     *
+     * @When /^I open the campaign tab "([^"]*)"$/
+     */
+    public function iOpenTheCampaignTab($name)
+    {
+        $this->getSession()->wait(5000, "document.readyState === 'complete'");
+        $this->spins(function () use ($name) {
+            foreach ($this->getSession()->getPage()->findAll('css', '#sendtabs a') as $tab) {
+                if (strpos($tab->getText(), $name) !== false) {
+                    $tab->click();
+
+                    return;
+                }
+            }
+
+            throw new ExpectationException(sprintf('There is no campaign tab "%s"', $name), $this->getSession());
+        }, 5);
+        $this->getSession()->wait(
+            5000,
+            sprintf("document.readyState === 'complete' && location.search.indexOf('tab=%s') > -1", $name)
+        );
     }
 
     /**

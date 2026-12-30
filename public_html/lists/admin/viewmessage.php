@@ -9,7 +9,33 @@ if (!$id) {
     return '';
 }
 
-$message = Sql_Fetch_Array_Query("select * from {$tables['message']} where status = 'prepared' and id = ".$id);
+switch (accessLevel('viewmessage')) {
+    case 'all':
+        $owner_select_and = '';
+        break;
+    case 'owner':
+        $owner_select_and = sprintf(' and owner = %d', $_SESSION['logindetails']['id']);
+        break;
+    case 'none':
+    default:
+        $owner_select_and = ' and owner = 0';
+        break;
+}
+
+$message = Sql_Fetch_Array_Query(sprintf("select * from %s where status = 'prepared' and id = %d %s",
+    $tables['message'], $id, $owner_select_and));
+if (empty($message['id'])) {
+    exit;
+}
+
+// The campaign body and footer are admin-supplied HTML rendered as a preview.
+// Sandbox the response so any script in it runs in an opaque origin, not in the admin session.
+if (!headers_sent()) {
+    header('Content-Security-Policy: sandbox');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('X-Content-Type-Options: nosniff');
+}
+
 if ($message['htmlformatted']) {
     $content = stripslashes($message['message']);
 } else {

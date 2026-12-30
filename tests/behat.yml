@@ -8,6 +8,7 @@ default:
               password: Mypassword123+
         - SubscriberContext
         - UserContext
+        - SecurityContext
         - FailAid\Context\FailureContext
 
   extensions:

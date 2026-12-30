@@ -695,6 +695,7 @@ $GLOBALS['pagecategories'] = array(
             'reconcileusers',
             'usercheck',
             'user',
+            'exportuserdata',
             'adduser',
             'attributes',
 
@@ -1509,6 +1510,10 @@ function getSelectedLists($fieldname)
                 $lists[$row[0]] = $row[0];
             }
         }
+    }
+    $ownedLists = ownedListIds();
+    if ($ownedLists !== null) {
+        $lists = array_intersect_key($lists, $ownedLists);
     }
 
     return $lists;

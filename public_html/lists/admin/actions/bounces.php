@@ -12,6 +12,11 @@ if (!$_GET['id']) {
 } else {
     $id = sprintf('%d', $_GET['id']);
 }
+if (!canAccessSubscriber($id)) {
+    $status = s('Access Denied');
+
+    return;
+}
 $status = "";
 
 $result = Sql_query("SELECT * FROM {$GLOBALS['tables']['user']} where id = $id");
@@ -35,7 +40,7 @@ message_bounce.id
 from
 %s as message_bounce
 where
-user = %d', $GLOBALS['tables']['user_message_bounce'], $user['id']));
+user = %d %s', $GLOBALS['tables']['user_message_bounce'], $user['id'], ownedBouncesAnd('message_bounce.message')));
 
 if (Sql_Affected_Rows()) {
     while ($row = Sql_Fetch_Array($req)) {

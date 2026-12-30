@@ -82,10 +82,10 @@ jobs:
         run: |
           cd $GITHUB_WORKSPACE
           cd public_html/lists
-          wget https://github.com/phpList/base-distribution/archive/refs/heads/main.zip
-          unzip main.zip
-          rm main.zip
-          mv base-distribution-main base
+          wget https://github.com/phpList/base-distribution/archive/refs/heads/php8.1.zip
+          unzip php8.1.zip
+          rm php8.1.zip
+          mv base-distribution-php8.1 base
           cd base
           composer install --no-dev --no-interaction --prefer-dist
         if: ${{ matrix.unsupported == false }}

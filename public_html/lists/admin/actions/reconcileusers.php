@@ -1,5 +1,10 @@
 <?php
 
+if (!isSuperUser()) {
+    $status = s('Sorry, this page can only be used by super admins');
+
+    return;
+}
 verifyCsrfGetToken();
 
 if ($_GET['option'] == 'deleteinvalidemail') {

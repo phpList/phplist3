@@ -58,7 +58,9 @@ foreach ($languages as $lan) {
     }
 
     if ($isInstalled) {
-        if ($lan->lastmodified > $lastupdated) {
+        $remoteTimestamp = strtotime((string) $lan->lastmodified);
+        $localTimestamp  = (int) $lastupdated;
+        if ($remoteTimestamp !== false && $remoteTimestamp > $localTimestamp) {
             $status = s('Update is available');
             $updateLink = pageLinkAjax('updatetranslation&lan='.$lan->iso, s('Update'));
         } else {

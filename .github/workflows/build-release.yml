@@ -37,7 +37,7 @@ jobs:
       - name: Setup Packages
         run: |
           cd $GITHUB_WORKSPACE
-          sudo apt update --allow-releaseinfo-change-label && sudo apt install -y rsync
+          sudo apt update --allow-releaseinfo-change-label && sudo apt install -y rsync postfix
 
       - name: Cache Composer dependencies
         uses: actions/cache@v4
@@ -64,10 +64,10 @@ jobs:
         run: |
           cd $GITHUB_WORKSPACE
           cd public_html/lists
-          wget https://github.com/phpList/base-distribution/archive/refs/heads/phplist3.zip
-          unzip phplist3.zip
-          rm phplist3.zip
-          mv base-distribution-phplist3 base
+          wget https://github.com/phpList/base-distribution/archive/refs/heads/php8.1.zip
+          unzip php8.1.zip
+          rm php8.1.zip
+          mv base-distribution-php8.1 base
           cd base
           composer update --no-dev
 
@@ -87,7 +87,7 @@ jobs:
           chmod 777 output/screenshots
           mkdir /tmp/screenshots
           chmod 777 /tmp/screenshots
-          mkdir -p build/mails
+          mkdir -p output/mails
           smtp-sink -c -d "output/mails/%Y%m%d%H/%M."  2500 1024 &
           ./bin/start-selenium > output/selenium.log 2>&1 &
           sleep 5

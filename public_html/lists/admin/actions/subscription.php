@@ -12,6 +12,11 @@ if (!$_GET['id']) {
 } else {
     $id = sprintf('%d', $_GET['id']);
 }
+if (!canAccessSubscriber($id)) {
+    $status = s('Access Denied');
+
+    return;
+}
 $status = '';
 
 $access = accessLevel('user');

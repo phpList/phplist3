@@ -13,6 +13,7 @@ if (!$id && $_GET['page'] != 'import1') {
     exit;
 }
 require_once dirname(__FILE__).'/date.php';
+require_once dirname(__FILE__).'/inc/privatelists.php';
 $date = new Date();
 
 //# Check if input is complete
@@ -515,11 +516,55 @@ if (isset($_POST['subscribe']) && is_email($_POST['email']) && $listsok && $allt
 
     // subscribe to the lists
     // first take them off the ones, then re-subscribe
+    // private lists the subscriber is already on are kept; they can only be changed
+    // when they are shown on the preference page, and never joined newly
+    $existingPrivate = array();
+    $existingOther = array();
+    $req = Sql_Query(sprintf('select lu.listid, l.active from %s lu, %s l where lu.userid = %d and lu.listid = l.id',
+        $GLOBALS['tables']['listuser'], $GLOBALS['tables']['list'], $userid));
+    while ($row = Sql_Fetch_Row($req)) {
+        if ($row[1] == 0) {
+            $existingPrivate[] = (int) $row[0];
+        } else {
+            $existingOther[] = (int) $row[0];
+        }
+    }
+    // private lists that stay ticked are left alone, so their subscription date is kept
+    $keepPrivate = array();
+    if (PREFERENCEPAGE_SHOW_PRIVATE_LISTS && is_array($_POST['list'])) {
+        foreach ($_POST['list'] as $key => $val) {
+            if ($val == 'signup' && in_array((int) $key, $existingPrivate, true)) {
+                $keepPrivate[] = (int) $key;
+            }
+        }
+    }
+    $privateIds = implode(',', $existingPrivate);
+    // when private lists are shown, every list the subscriber is on is shown too, even if it is
+    // not one of the lists of this page, so all of them can be unticked
+    $dropIds = array();
+    if (PREFERENCEPAGE_SHOW_PRIVATE_LISTS) {
+        $dropIds = array_merge(array_diff($existingPrivate, $keepPrivate), $existingOther);
+    }
+    $dropIds = implode(',', $dropIds);
+
     if ($subscribepagedata['lists']) {
         $subscribepagedata['lists'] = preg_replace("/^\,/", '', $subscribepagedata['lists']);
+        $deleteLists = $subscribepagedata['lists'];
+        if ($dropIds !== '') {
+            $deleteLists .= ','.$dropIds;
+        }
         Sql_query(sprintf('delete from %s where userid = %d and listid in (%s)', $GLOBALS['tables']['listuser'],
-            $userid, $subscribepagedata['lists']));
+            $userid, $deleteLists));
         $liststat = explode(',', $subscribepagedata['lists']);
+    } elseif ($privateIds !== '') {
+        // keep every private list unless it is shown and was unticked
+        $keepIds = PREFERENCEPAGE_SHOW_PRIVATE_LISTS ? implode(',', $keepPrivate) : $privateIds;
+        if ($keepIds !== '') {
+            Sql_query(sprintf('delete from %s where userid = %d and listid not in (%s)', $GLOBALS['tables']['listuser'],
+                $userid, $keepIds));
+        } else {
+            Sql_query(sprintf('delete from %s where userid = %d', $GLOBALS['tables']['listuser'], $userid));
+        }
     } else {
         Sql_query(sprintf('delete from %s where userid = %d', $GLOBALS['tables']['listuser'], $userid));
     }
@@ -527,9 +572,14 @@ if (isset($_POST['subscribe']) && is_email($_POST['email']) && $listsok && $allt
     $lists = '';
     if (is_array($_POST['list'])) {
         foreach ($_POST['list'] as $key => $val) {
-            if ($val == 'signup' && !isPrivateList($key)) {
+            if ($val != 'signup') {
+                continue;
+            }
+            $key = (int) $key;
+            // private lists that are kept were not deleted, so there is nothing to re-add
+            if (!in_array($key, $keepPrivate, true)
+                && canSaveListSubscription(isPrivateList($key), PREFERENCEPAGE_SHOW_PRIVATE_LISTS, $key, $existingPrivate)) {
                 $result = Sql_query(sprintf('replace into %s (userid,listid,entered) values(%d,%d,now())',$GLOBALS['tables']['listuser'],$userid,$key));
-//        $lists .= "  * ".$_POST["listname"][$key]."\n";
             }
         }
     }
@@ -761,14 +811,14 @@ function ListAvailableLists($userid = 0, $lists_to_show = '', $preselect_list_id
         //# merge with the subscribed lists, regardless of public state
         $req = Sql_Query(sprintf('select listid from %s where userid = %d', $tables['listuser'], $userid));
         while ($row = Sql_Fetch_Row($req)) {
-            $subscribed[] = $row[0];
+            $subscribed[] = (int) $row[0];
         }
         $showlists = array_unique(array_merge($showlists, $subscribed));
     }
 
 
     foreach ($showlists as $listid) {
-        if (preg_match("/^\d+$/", $listid) && !isPrivateList($listid)) {
+        if (preg_match("/^\d+$/", $listid) && canShowList(isPrivateList($listid), (int) $listid, $subscribed)) {
             array_push($listset, $listid);
         }
     }
@@ -801,7 +851,7 @@ function ListAvailableLists($userid = 0, $lists_to_show = '', $preselect_list_id
 
         foreach ($listspercategory as $key => $value) {
 
-            if($value['active']) {
+            if ($value['active'] || in_array((int) $value['id'], $subscribed, true)) {
                 $categories[] = $value['category'];
             }
         }
@@ -820,7 +870,7 @@ function ListAvailableLists($userid = 0, $lists_to_show = '', $preselect_list_id
             $count = 0;
             foreach ($listspercategory as $listelement)
                 if ($listelement['category'] === $key) {
-                    if ($listelement['active'] || in_array($listelement['id'], $subscribed) ) {
+                    if ($listelement['active'] || in_array((int) $listelement['id'], $subscribed, true)) {
 
                         $html .= '<li ><input type="checkbox" name="list[' . $listelement['id'] . ']" value="signup" ';
                         if (isset($list[$listelement['id']]) && $list[$listelement['id']] === 'signup') {
@@ -868,7 +918,7 @@ function ListAvailableLists($userid = 0, $lists_to_show = '', $preselect_list_id
         $html = '<ul class="list">';
         $result = Sql_query("SELECT * FROM {$GLOBALS['tables']['list']} $subselect order by listorder, name");
         while ($row = Sql_fetch_array($result)) {
-            if ($row['active'] || in_array($row['id'], $subscribed)) {
+            if ($row['active'] || in_array((int) $row['id'], $subscribed, true)) {
                 //  id required for label
                 $html .= '<li class="list"><input type="checkbox" name="list[' . $row['id'] . ']" id="list'.$row['id'].'" value="signup" ';
                 if (isset($list[$row['id']]) && $list[$row['id']] == 'signup') {

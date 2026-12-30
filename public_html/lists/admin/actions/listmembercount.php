@@ -13,6 +13,11 @@ $now = time();
 if (empty($_SESSION['adminloggedin'])) return;
 
 $listid = sprintf('%d',$_GET['listid']);
+if (!canAccessList($listid)) {
+    $status = s('Access Denied');
+
+    return;
+}
 if (!isset($_SESSION['listmembercount'])) {
   $_SESSION['listmembercount'] = array();
 }
