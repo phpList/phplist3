@@ -280,7 +280,7 @@ foreach ($GLOBALS['allplugins'] as $pluginname => $plugin) {
         $updateStatus
     );
 
-    $details .= '<div class="detail"><span class="label">'.s('release date').'</span>';
+    $details .= '<div class="detail"><span class="label">'.s('Release date').'</span>';
     $details .= '<span class="value">'.($releaseDate ? formatDateTime($releaseDate).$risky : s('unknown').' &#9888;&#65039;').'</span></div>';
 
     if (!empty($GLOBALS['developer_email'])) {
