@@ -280,10 +280,8 @@ foreach ($GLOBALS['allplugins'] as $pluginname => $plugin) {
         $updateStatus
     );
 
-    if ($releaseDate) {
-        $details .= '<div class="detail"><span class="label">'.s('release date').'</span>';
-        $details .= '<span class="value">'.formatDateTime($releaseDate).$risky.'</span></div>';
-    }
+    $details .= '<div class="detail"><span class="label">'.s('release date').'</span>';
+    $details .= '<span class="value">'.($releaseDate ? formatDateTime($releaseDate).$risky : s('unknown').' &#9888;&#65039;').'</span></div>';
 
     if (!empty($GLOBALS['developer_email'])) {
         //# show the origin of the plugin, as many may exist
